@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Xophie — Reception study</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #1c1c1b;
+        color: #f3f1ea;
+        font: 15px system-ui;
+      }
+      canvas {
+        display: block;
+        height: 100svh;
+        width: 100%;
+      }
+      #message {
+        position: fixed;
+        left: 5vw;
+        top: 5vh;
+      }
+      #review {
+        position: fixed;
+        bottom: 12px;
+        left: 12px;
+        right: 12px;
+        background: #101418df;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 10px;
+        border-radius: 10px;
+      }
+      fieldset {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        width: 100%;
+        min-width: 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 16px;
+        align-items: center;
+      }
+      #times {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      #minute {
+        flex: 1 1 240px;
+        accent-color: #ffcf95;
+        margin: 0;
+      }
+      #review[hidden] {
+        display: none;
+      }
+      button {
+        font: inherit;
+        font-size: 13px;
+        background: #ffffff18;
+        border: 1px solid #fff3;
+        color: white;
+        border-radius: 4px;
+        cursor: pointer;
+        padding: 7px 11px;
+      }
+      button[aria-pressed='true'] {
+        color: #19191a;
+        background: #f7ebcf;
+      }
+      output {
+        font: 13px monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas
+      aria-label="Architectural study of a dental reception with a curved counter and a south-facing window"
+    ></canvas>
+    <div id="message" role="status">Preparing the room…</div>
+    <div id="review" hidden>
+      <fieldset aria-label="Sun study">
+        <output id="details" for="minute" aria-live="off"></output>
+        <input id="minute" type="range" min="0" max="1439" step="1" aria-label="Local time" />
+        <div id="times"></div>
+        <label><input type="checkbox" id="exact" /> Exact solar angles</label>
+        <button id="export" hidden>Render six studies</button>
+        <output id="status"></output>
+      </fieldset>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

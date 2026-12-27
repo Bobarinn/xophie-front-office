@@ -1,0 +1,45 @@
+# Xophie front office
+
+Step 3 studies the materials in the standalone room. The site and application remain separate. There is no call interaction yet.
+
+[Motion reference for the public site](MOTION.md) · [Room study](renders/step-01/README.md) · [Sunlight study](renders/step-02/README.md) · [Materials](renders/step-03/README.md) · [Compare finishes](renders/step-03/compare.html)
+
+## Preview
+
+With Node 24, run `npm ci` and `npm run dev`. Open [the visitor view](http://127.0.0.1:5193/). The renderer draws on load and resize. It uses WebGPU with a WebGL 2 fallback. Append `?webgl=1` to check the fallback.
+
+Press **Shift+T** to reveal the time scrubber, use the arrow keys to step by one minute, and press **Escape** to hide it. The six buttons jump to review times. **Local now** resumes the clock. The live page re-reads the local clock and pauses rendering when the document is hidden.
+
+- [Fixed local time](http://127.0.0.1:5193/?time=19:42) accepts any valid 24-hour HH:MM value. A missing or invalid value leaves the clock running.
+- [Art-directed golden hour](http://127.0.0.1:5193/?time=17:30&date=2026-03-20&lat=32&lon=-78.5&tz=-5) and [the corresponding geometric direction](http://127.0.0.1:5193/?time=17:30&date=2026-03-20&lat=32&lon=-78.5&tz=-5&solar=exact) share a sky. The hero brings the direct beam toward the south window to keep shadows in the small office. “Exact solar angles” uses the unmodified computed vector. The angle readout always shows the astronomical position.
+- Use `?debug=1` to open the controls on a touch device. Combine URL parameters with `&`. The calendar override is `date=YYYY-MM-DD`. Latitude and longitude are signed degrees north and east. The `tz` parameter is the signed UTC offset in hours.
+- Without overrides the scene uses 32° N, a longitude estimated from the standard time zone and the browser’s local UTC offset. These are approximate lighting coordinates. The site makes no location request.
+
+## Lighting model
+
+The clock uses the fractional year, equation of time and solar declination from [NOAA’s solar position equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). The geometric elevation drives the atmospheric sky and the transitions between sunlight, twilight, streetlight and lamp light. Three banks of 33 slats cast shadows, with some rays intercepted by procedural exterior branches.
+
+The shadow filter adapts the blocker search and filtering idea from [Fernando’s percentage-closer soft shadows](https://developer.download.nvidia.com/shaderlibrary/docs/shadow_PCSS.pdf). It tests four depths relative to the window plane, corrects for surface slope and takes 24 samples across the resulting disk. The desk and floor use area lights to approximate reflected sunlight. Lamp shadow caching assumes the geometry stays still during this step.
+
+## Finishes
+
+The texture workers synthesize seeded, repeatable maps for oak, quartzite, lime plaster, polished concrete and brass. Each finish uses sRGB colour with a linear normal map carrying roughness in the fourth channel. The oak is mapped per board before bending. An oblique projection carries the veins over the edge of the stone. The brass uses the local room reflection and a finite reflection of the lit globe. The opal combines a reflective outer surface with simulated scattering through the shell.
+
+A half-float cube camera captures the room from inside the globe as the sun moves. Mirrored cameras provide reflections for the floor, worktop and glazing. Secondary views use diffuse copies to avoid recursive reflections. The lamp and bell contact shading assumes the current positions and footprints. Texture synthesis runs on load and can take a few seconds on a cold start.
+
+## Review
+
+After each numbered step, render and inspect **all six** local times in order. Keep the same camera, aspect ratio, date and latitude across the set. Record the date and latitude once solar positioning is in use. Identify what still looks computer-generated, fix the most distracting issues within that step, then capture and check the revised set. Show all six frames with the remaining critique and stop until the next step is requested.
+
+The interaction ideas in the motion reference are saved for later. The Step 2 and Step 3 comparison uses March 20, 2026 at 32° N, 78.5° W and UTC−5. The live view uses the current day.
+
+Start the development server with `XOPHIE_REVIEW=1 npm run dev` and open [the frame controls](http://127.0.0.1:5193/?review=1). “Render six studies” replaces the six 1920 × 1200 JPEGs in `renders/step-03/` with frames downsampled from 3840 × 2400. [Compare both steps](http://127.0.0.1:5193/renders/step-03/compare.html) at the same time and framing. The export route is local to the development server and disabled by default.
+
+Run `npm test` for solar, clock and procedural texture checks and `npm run build` to type-check and build.
+
+## Layout
+
+- The 5 × 4 m room has a 2.8 m shell with a suspended ceiling. +X faces south and Y measures height from the floor.
+- The passage is 1.08 m clear with a 2.37 m crown. Its staff corridor continues outside the room envelope.
+- The reception counter has a 1.03 m top, a curved 2.25 m run, a recessed base and a lower staff work surface. The work surface ends just over a metre from the rear wall.
+- The camera is level at 1.56 m. A vertical lens shift reveals the countertop. Portrait crops favor the lamp and bell over the passage.
