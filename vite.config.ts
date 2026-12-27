@@ -12,7 +12,7 @@ export default defineConfig({
       configureServer(server) {
         if (process.env.XOPHIE_REVIEW !== '1') return;
         server.middlewares.use('/save-study', async (req, res) => {
-          const name = req.url?.match(/^\/(0630|0900|1230|1730|1930|2300)\.jpg$/)?.[1];
+          const name = req.url?.match(/^\/((?:live-)?(?:0630|0900|1230|1730|1930|2300)|motion-\d{3})\.jpg$/)?.[1];
           if (
             !name ||
             req.method !== 'POST' ||
@@ -38,7 +38,7 @@ export default defineConfig({
             res.writeHead(400).end();
             return;
           }
-          const out = join(process.cwd(), 'renders', 'step-05');
+          const out = join(process.cwd(), 'renders', 'step-06');
           await mkdir(out, { recursive: true });
           await writeFile(join(out, name + '.jpg'), file);
           res.writeHead(201).end();

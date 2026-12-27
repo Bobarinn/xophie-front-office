@@ -15,8 +15,8 @@ export const lampCentre = new T.Vector3(0.605, 1.31, -0.24);
 type G = T.BufferGeometry;
 type V = [number, number, number];
 const pi = Math.PI;
-const curveRadius = 3.45;
-const bell = [0.028, 0.025] as const;
+export const curveRadius = 3.45;
+export const bell = [0.028, 0.025] as const;
 const axis = -0.885,
   rad = 0.54,
   spring = 1.83;
@@ -174,6 +174,7 @@ export function architecture(scene: T.Scene, surfaces: Surfaces) {
     cove,
     privacy,
     brightness,
+    invite,
   } = finishes(scene, surfaces, counter.height, [lampCentre.x, lampCentre.z, 0.092], [...bell, 0.052]);
   const batches = new Map<Finish, G[]>();
 
@@ -344,9 +345,10 @@ export function architecture(scene: T.Scene, surfaces: Surfaces) {
   add(new T.CylinderGeometry(0.073, 0.073, 0.009, 48), bronze, [axis, 2.636, -4.55]);
   add(new T.CylinderGeometry(0.053, 0.053, 0.012, 48), ivory, [axis, 2.634, -4.55]);
   // A shallow ceiling shadow gap, recessed apertures and perimeter trim.
-  box(shadow, [W, 0.014, 0.136], [0, 2.79, -1.932]);
-  box(cove, [W, 0.008, 0.03], [0, 2.779, -1.92]);
-  box(ceiling, [W - 0.076, 0.057, D - 0.135], [-0.038, 2.77, 0.0675], 0.002);
+  box(ceiling, [W, 0.014, 0.136], [0, 2.79, -1.932], 0, [0, 0, 0], 0.46);
+  // The strip sits against the panel, out of sight even from the counter.
+  box(cove, [W - 0.18, 0.008, 0.024], [-0.09, 2.779, -1.88]);
+  box(ceiling, [W - 0.076, 0.057, D - 0.135], [-0.038, 2.77, 0.0675], 0.002, [0, 0, 0], 0.38);
   surface(ceiling, W - 0.076, D - 0.135, [-0.038, 2.741, 0.0675], [pi / 2, 0, 0]);
   for (const x of [-1.38, 0.16, 1.7])
     for (const z of [-1.62, 0.44]) {
@@ -567,7 +569,32 @@ export function architecture(scene: T.Scene, surfaces: Surfaces) {
       [0.007, 0.055],
       [0.006, 0.0555],
       [0.0058, 0.057],
-      [0.004, 0.057],
+      [0.0042, 0.057],
+      [0.0042, 0.052],
+    ],
+    [bell[0], c.height, bell[1]],
+  );
+
+  function commit() {
+    let mesh!: T.Mesh;
+    for (const [material, parts] of batches) {
+      mesh = new T.Mesh(mergeGeometries(parts), material);
+      material.shadowSide = material === globe ? T.FrontSide : T.DoubleSide;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      for (const p of parts) p.dispose();
+    }
+    batches.clear();
+    return mesh;
+  }
+  commit();
+  // The plunger slides through the crown of the bell on its own.
+  turned(
+    brass,
+    [
+      [0, 0.05],
+      [0.004, 0.05],
       [0.004, 0.058],
       [0.004, 0.063],
       [0.005, 0.064],
@@ -580,20 +607,11 @@ export function architecture(scene: T.Scene, surfaces: Surfaces) {
     ],
     [bell[0], c.height, bell[1]],
   );
-
-  for (const [material, parts] of batches) {
-    const g = mergeGeometries(parts);
-    const mesh = new T.Mesh(g, material);
-    material.shadowSide = material === globe ? T.FrontSide : T.DoubleSide;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    scene.add(mesh);
-    for (const p of parts) p.dispose();
-  }
+  const plunger = commit();
   const furniture=new Parts();
   telephone(furniture,c.height);
   waitingChairs(furniture,oak);
   birdOfParadise(furniture,plaster);
   furniture.commit(scene);
-  return { brightness, ivory, linen, privacy };
+  return { brightness, ivory, linen, privacy, plunger, invite };
 }

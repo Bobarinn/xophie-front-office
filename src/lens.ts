@@ -96,6 +96,7 @@ export function photographic(
     haze: uniform(0.013),
     glow: uniform(0.05),
     grain: uniform(0.015),
+    focus: uniform(focus.distance),
   };
   const inverse = uniform(new T.Matrix4()),
     world = uniform(new T.Matrix4()),
@@ -211,8 +212,9 @@ export function photographic(
     const beam = sum.div(weight).mul(look.haze);
     const x = world.mul(vec4(view, 1)).x;
     // The landscape is a backdrop just behind the glass. Focus it at infinity.
-    const far = mix(float(1).sub(float(focus.distance).div(distance)).max(0), float(1), x.greaterThan(2.66).toFloat());
-    const radius = far.mul(focus.infinity / 2).mul(size.y);
+    const far = mix(float(1).sub(look.focus.div(distance)).max(0), float(1), x.greaterThan(2.66).toFloat());
+    // Blur at infinity grows as the lens focuses closer.
+    const radius = far.mul(float(focus.distance).div(look.focus)).mul(focus.infinity / 2).mul(size.y);
     const room = (texture(plate.texture, p) as V4).rgb;
     return vec4(room.add(sun.mul(beam)), radius);
   });

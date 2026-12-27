@@ -104,7 +104,10 @@ function opalGlass() {
   const source = normalWorld.y.mul(0.5).add(1.16).pow(-1.62);
   const socket = smoothstep(-0.95, -0.64, normalWorld.y).mul(0.67).add(0.33);
   const light = brightness.mul(source).mul(socket).mul(rim);
-  const tint = vec3(1, 0.7, 0.39).mul(vec3(1, rim.mul(0.47).add(0.53), rim.mul(0.73).add(0.27)));
+  // A lamp turned down glows amber, and whitens as it rises.
+  const rising = smoothstep(0.35, 2.41, brightness);
+  const filament = mix(vec3(1, 0.59, 0.26), vec3(1, 0.81, 0.52), rising);
+  const tint = filament.mul(vec3(1, rim.mul(0.47).add(0.53), rim.mul(0.73).add(0.27)));
   // Keep the brightest part of the shell just under the shoulder of the tone
   // curve. It holds its form at night and leaves room for the voice to lift it.
   material.emissiveNode = tint.mul(light).mul(0.86);
@@ -213,6 +216,12 @@ export function finishes(
   const brass = mapped(metal);
   brass.metalness = 0.996;
   const { material: globe, brightness } = opalGlass();
+  // The bell catches a little more light while a pointer rests on it.
+  const invite = uniform(0);
+  const cup = positionWorld.sub(vec3(bell[0], counterHeight + 0.03, bell[1])).length();
+  const onBell = smoothstep(0.07, 0.1, cup).oneMinus();
+  brass.userData.onBell = onBell;
+  brass.userData.invite = onBell.mul(invite).mul(0.3).add(1);
   const basic = (color: number, roughness = 0.83, metalness = 0) =>
     new T.MeshStandardNodeMaterial({ color, roughness, metalness, vertexColors: true });
   const bronze = basic(0x56483a, 0.42, 0.28),
@@ -263,7 +272,7 @@ export function finishes(
     privacy,
   };
   for (const [name, m] of Object.entries(materials)) m.name = name;
-  return { ...materials, brightness };
+  return { ...materials, brightness, invite };
 }
 
 // Per-piece coordinates in physical units. Cut stone uses an oblique projection
@@ -324,7 +333,9 @@ function brassReflection(
   const eye = cameraPosition.sub(positionWorld).normalize();
   const ray = reflect(eye.negate(), normalWorld);
   const brushed = smoothstep(0.12, 0.135, positionWorld.xz.sub(vec3(lamp).xz).length()).oneMinus();
-  const polish = texture(m.normalMap!).a.add(brushed.mul(0.09)).add(0.024);
+  // Hands keep the bell brighter than the rest of the metalwork.
+  const handled = m.userData.onBell as T.Node<'float'>;
+  const polish = texture(m.normalMap!).a.add(brushed.mul(0.09)).add(0.024).mul(handled.mul(-0.42).add(1));
   const spread = polish.mul(polish);
   const centre = vec3(lamp);
   // Project reflections back to the room envelope. For downward rays that
@@ -343,7 +354,7 @@ function brassReflection(
     .mul(smoothstep(1.027, 1.03, positionWorld.y));
   const reflected = positionWorld.add(ray.mul(wall)).sub(centre).normalize();
   const reflectedStone = point.sub(centre).normalize();
-  const lod = spread.mul(295).add(1.5).log2();
+  const lod = spread.mul(295).add(mix(1.5, 1.05, handled)).log2();
   // Fade between reflection directions instead of sweeping a razor-thin
   // feature across the foot when the ray crosses the stone edge.
   const room = mix(
@@ -466,7 +477,7 @@ export function deskReflections(
     }
     if (m.name === 'brass') {
       m.lightsNode = lights([key]);
-      m.emissiveNode = brassReflection(m, target.texture, lamp, level);
+      m.emissiveNode = brassReflection(m, target.texture, lamp, level).mul(m.userData.invite as T.Node<'float'>);
       proxy.colorWrite = false;
       proxy.depthWrite = false;
     }

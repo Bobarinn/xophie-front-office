@@ -2,7 +2,8 @@ import * as T from 'three/webgpu';
 import { deskReflections } from './materials';
 import type { Surfaces } from './surfaces';
 import type { Lamp } from './bounce';
-import { architecture, lampCentre } from './architecture';
+import { mix, positionWorld, smoothstep, uniform, vec2 } from 'three/tsl';
+import { architecture, counter, curveRadius, lampCentre } from './architecture';
 import { incidentDirection, smooth, type Sun } from './sun';
 import { exteriorShade } from './daylight';
 import { RoomLight, downlight } from './irradiance';
@@ -10,10 +11,16 @@ import { windowSky } from './sky';
 import { daylightShadow } from './penumbra';
 import type { Look } from './lens';
 
+// What a call does to the lamp. The glass follows each syllable. The room
+// follows whole phrases, because a wall that flickers with speech would be
+// unpleasant at night. `call` runs from 0 to 1 as Xophie answers.
+export type Voice = { glass: number; room: number; call: number };
+export const silent: Voice = { glass: 0, room: 0, call: 0 };
+
 const rgbAxis = (v: T.Vector3) => [v.x, v.y, v.z] as const;
 
 export function lightStudy(scene: T.Scene, renderer: T.WebGPURenderer, surfaces: Surfaces) {
-  const { brightness: emission, ivory, linen, privacy } = architecture(scene, surfaces);
+  const { brightness: emission, ivory, linen, privacy, plunger, invite } = architecture(scene, surfaces);
   const sky = windowSky(scene);
   const key = new T.DirectionalLight();
   const orient = daylightShadow(key);
@@ -22,6 +29,20 @@ export function lightStudy(scene: T.Scene, renderer: T.WebGPURenderer, surfaces:
 
   const opal = new T.PointLight(0xffc08a, 1, 4.2, 2);
   opal.position.copy(lampCentre);
+  // The stone hides the globe from everything below it. Follow the line to the
+  // globe back up to the worktop and test it against the outline of the slab.
+  const opalLevel = uniform(new T.Color(0));
+  {
+    const climb = positionWorld.y.sub(counter.height).div(positionWorld.y.sub(lampCentre.y)).clamp(0, 1);
+    const q = mix(positionWorld.xz, vec2(lampCentre.x, lampCentre.z), climb).sub(vec2(counter.x, counter.z));
+    const bent = vec2(q.x, q.y.add(q.x.mul(q.x).div(2 * curveRadius))).abs();
+    const d = bent.sub(vec2(counter.width / 2 - counter.radius, counter.depth / 2 - counter.radius));
+    const outside = d.max(0).length().add(d.x.max(d.y).min(0)).sub(counter.radius);
+    const soft = climb.mul(0.112).add(0.004);
+    const seen = smoothstep(soft.negate(), soft, outside);
+    const below = positionWorld.y.lessThan(counter.height - 0.0005);
+    (opal as T.PointLight & { colorNode: T.Node }).colorNode = opalLevel.mul(below.select(seen, 1));
+  }
   const pool = new T.SpotLight(0xffc793, 1, 2.55, 1.43, 0.61, 2);
   pool.position.copy(lampCentre);
   pool.target.position.copy(lampCentre).setY(0);
@@ -68,7 +89,7 @@ export function lightStudy(scene: T.Scene, renderer: T.WebGPURenderer, surfaces:
   };
   room.setLamp([glow(opal, 0.47), glow(pool, 0.46)]);
   const solved = { el: 999, west: 999, exact: false };
-  const setLight = (s: Sun, exact: boolean, look: Look) => {
+  const setLight = (s: Sun, exact: boolean, look: Look, voice: Voice = silent) => {
     sky(s);
     const el = s.elevation,
       evening = smooth(s.west, -0.38, 0.38);
@@ -119,10 +140,16 @@ export function lightStudy(scene: T.Scene, renderer: T.WebGPURenderer, surfaces:
     // Diffuse light transmitted through the slat edges as the sky brightens.
     linen.emissive.copy(skyTint).multiplyScalar(0.015 * skylight + 0.002 * direct);
     const lamp = 0.91 * (1 - smooth(el, -11, 15)) + 0.155 * (1 - smooth(el, 14, 35));
-    opal.intensity = 0.47 * lamp;
-    pool.intensity = 0.46 * lamp;
-    emission.value = lamp * 1.52;
-    fitting.lerpColors(fittingAtNight, fittingByDay, day);
+    // By day the lamp starts dark and the picture is exposed for the sun, so it
+    // needs more to be seen. After dark it is already near its brightest, so it
+    // settles lower when Xophie answers and leaves her voice room to lift it.
+    // The glass does this more than the room, which should stay readable.
+    const rest = voice.call * night;
+    const lit = lamp * (1 - 0.4 * rest) + voice.room * (0.62 + 0.38 * day);
+    opalLevel.value.copy(opal.color).multiplyScalar(0.47 * lit);
+    pool.intensity = 0.46 * lit;
+    emission.value = 1.52 * (lamp * (1 - 0.74 * rest) + voice.glass * (1.2 + 0.37 * day));
+    fitting.lerpColors(fittingAtNight, fittingByDay, day * (1 - 0.9 * warm * evening));
     const passage = 2.25 + 0.56 * day,
       spill = 0.135 + 0.205 * lamp;
     corridor.colour.value.copy(fitting).multiplyScalar(passage);
@@ -154,10 +181,10 @@ export function lightStudy(scene: T.Scene, renderer: T.WebGPURenderer, surfaces:
         ],
       });
     }
-    room.level(lamp * (1 - 0.45 * dusk));
+    room.level(lit * (1 - 0.45 * dusk));
     ivory.emissiveIntensity = 0.22 + 0.75 * lamp;
     privacy.emissiveIntensity = 0.3 + 0.68 * day;
     probe(new T.Vector3(s.south, s.up, s.west), exact);
   };
-  return { key, setLight };
+  return { key, setLight, plunger, invite };
 }

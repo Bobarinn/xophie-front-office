@@ -1,6 +1,6 @@
 # Motion for Xophie’s public website
 
-Design notes for future steps. These ideas apply to the landing page and its call demo. Timings are starting points for testing.
+Design notes for the landing page and its call demo. Step 6 built the bell, the camera move and the speaking lamp. Captions, the card and the finished controls are still to come. Timings are starting points for testing.
 
 The bell signals a visitor’s action. The globe tells us when Xophie is speaking. The card shows what she accomplished. Give each its own moment and keep the rest of the scene quiet.
 
