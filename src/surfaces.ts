@@ -41,9 +41,14 @@ function field(seed: number) {
   return { noise, random };
 }
 
+// The share of its full size at which each map is drawn. The pattern is given
+// in metres, so a smaller map shows the same finish with less detail.
+let detail = 1;
 type Write = (r: number, g: number, b: number, heightMM: number, roughness: number) => void;
 type Sample = (u: number, v: number, store: Write) => void;
-function draw(w: number, h: number, metersX: number, metersY: number, sample: Sample): Surface {
+function draw(across: number, down: number, metersX: number, metersY: number, sample: Sample): Surface {
+  const w = across * detail,
+    h = down * detail;
   const colour = new Uint8Array(w * h * 4);
   const normalFinish = new Uint8Array(w * h * 4);
   const heights = new Float32Array(w * h);
@@ -207,7 +212,8 @@ function brass() {
   });
 }
 
-export function makeSurface(name: FinishName): Surface {
+export function makeSurface(name: FinishName, size = 1): Surface {
+  detail = size;
   switch (name) {
     case 'oak':
       return oak();

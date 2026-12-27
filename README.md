@@ -1,14 +1,14 @@
 # Xophie front office
 
-Step 7 puts the words over the room: a headline lettered on the wall, a live clock, one button, captions, an appointment card and a call log. Ringing the bell starts a real conversation with the Xophie voice agent, or plays a silent sample call when that is not possible. The site and application remain separate.
+A dental reception desk drawn live in the browser, lit by the visitor's own time of day. The words sit over the room: a headline lettered on the wall, a clock, one button, captions, an appointment card and a call log. Ringing the bell starts a real conversation with the Xophie voice agent, or plays a silent sample call when that is not possible. The site and application remain separate.
 
-[Motion reference for the public site](MOTION.md) · [Room study](renders/step-01/README.md) · [Sunlight study](renders/step-02/README.md) · [Materials](renders/step-03/README.md) · [Phone, plant and chairs](renders/step-04/README.md) · [Light, air and lens](renders/step-05/README.md) · [The bell, the camera and the lamp](renders/step-06/README.md) · [The words, the card and the log](renders/step-07/README.md) · [Page review](renders/step-07/compare.html)
+[Motion reference for the public site](MOTION.md) · [Room study](renders/step-01/README.md) · [Sunlight study](renders/step-02/README.md) · [Materials](renders/step-03/README.md) · [Phone, plant and chairs](renders/step-04/README.md) · [Light, air and lens](renders/step-05/README.md) · [The bell, the camera and the lamp](renders/step-06/README.md) · [The words, the card and the log](renders/step-07/README.md) · [Phones, access and speed](renders/step-09/README.md) · [Page review](renders/step-09/compare.html)
 
 ## Preview
 
 With Node 24, run `npm ci` and `npm run dev`. Open [the visitor view](http://127.0.0.1:5193/). The room is drawn on load, on resize, as the sun moves and while the camera, bell or lamp changes. Between those, only dust and grain are redrawn, at about 30 frames a second. With reduced motion they hold still. It uses WebGPU with a WebGL 2 fallback. Append `?webgl=1` to check the fallback.
 
-Press **Shift+T** to reveal the time scrubber, use the arrow keys to step by one minute, and press **Escape** to hide it. During a call **Escape** hangs up instead. The six buttons jump to review times. **Local now** resumes the clock. The live page re-reads the local clock and pauses rendering when the document is hidden.
+Press **Shift+T** to reveal the time scrubber, use the arrow keys to step by one minute, and press **Escape** to hide it. During a call **Escape** hangs up instead. The six buttons jump to review times. **Local now** resumes the clock. The live page re-reads the local clock and stops drawing when it is hidden or scrolled out of view.
 
 - [Fixed local time](http://127.0.0.1:5193/?time=19:42) accepts any valid 24-hour HH:MM value. A missing or invalid value leaves the clock running.
 - [Art-directed golden hour](http://127.0.0.1:5193/?time=17:30&date=2026-03-20&lat=32&lon=-78.5&tz=-5) and [the corresponding geometric direction](http://127.0.0.1:5193/?time=17:30&date=2026-03-20&lat=32&lon=-78.5&tz=-5&solar=exact) share a sky. The hero brings the direct beam toward the south window to keep shadows in the small office. “Exact solar angles” uses the unmodified computed vector. The angle readout always shows the astronomical position.
@@ -69,11 +69,23 @@ Always give a local agent its own name. With the default name it would share rea
 - `src/front-office.ts` joins the page, the room and one call. If the room cannot be drawn the call still works.
 - The fonts are Schibsted Grotesk, Newsreader italic and IBM Plex Mono, served from this project. [Licences](src/overlay/fonts/LICENSES.txt).
 
+## Loading and quality
+
+The words and a still picture of the room are on the page at once. `src/front-office.ts` then fetches `src/room.ts`, which builds the room in slices of about 12 ms (`src/slices.ts`) so that the page keeps responding.
+
+- `src/quality.ts` holds three levels: `full`, `balanced` and `light`. They share the light, materials and composition and differ mostly in the size of the picture. `src/appraise.ts` times the graphics chip while the textures are made and takes the finest level that can hold 60 frames a second. Phones use `light`. Append `?quality=full`, `balanced` or `light` to choose one.
+- `src/graphics.ts` decides whether there is a chip that can draw the room. If not, or if it is lost later, the still picture stays and the call works as usual.
+- `src/poster.ts` shows the still picture whose sun is closest to the visitor's, cropped so that the bell is where the room will draw it. The pictures in `src/posters/` are photographs of the room. After changing the room or its light, make them again with `node scripts/posters.mjs` while the development server is running.
+
+## Access
+
+The page order is GitHub, the bell, then the call log. Enter or Space rings, Escape hangs up, and focus stays on the button. Ringing, answering and the ending are announced, and the call log can be read at any time. Captions are announced only in the sample call, because in a real one Xophie is already speaking. With reduced motion the camera, dust and grain hold still while the light follows the clock. `prefers-contrast: more` puts the words on plain cards.
+
 ## Lighting model
 
 The clock uses the fractional year, equation of time and solar declination from [NOAA’s solar position equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). The geometric elevation drives the atmospheric sky and the transitions between sunlight, twilight, streetlight and lamp light. Three banks of 33 slats cast shadows, with some rays intercepted by procedural exterior branches.
 
-The shadow filter adapts the blocker search and filtering idea from [Fernando’s percentage-closer soft shadows](https://developer.download.nvidia.com/shaderlibrary/docs/shadow_PCSS.pdf). It first follows the ray back to the window and stops if a wall is in the way. Then it tests four depths relative to the window plane, corrects for surface slope and takes 12 samples across the resulting disk. Lamp shadow caching assumes the furniture stays still. Only the bell plunger moves.
+The shadow filter adapts the blocker search and filtering idea from [Fernando’s percentage-closer soft shadows](https://developer.download.nvidia.com/shaderlibrary/docs/shadow_PCSS.pdf). It first follows the ray back to the window and stops if a wall is in the way. Then it tests four depths relative to the window plane, corrects for surface slope and takes 7 to 12 samples across the resulting disk, depending on the quality level. Lamp shadow caching assumes the furniture stays still. Only the bell plunger moves.
 
 Reflected light is solved on the CPU in `src/bounce.ts`. The room is cut into about 850 patches whose view of each other is measured once, in roughly 150 ms at startup. When the sun has moved a quarter of a degree, six reflections are solved again in about 25 ms and stored in a coarse volume that every surface reads (`src/irradiance.ts`). The desk lamp is solved once and scaled, so its level can change on every frame. The patches use simple boxes for the desk and leave out the chairs, plant and phone.
 
@@ -95,7 +107,7 @@ Reflected light is solved on the CPU in `src/bounce.ts`. The room is cut into ab
 
 The texture workers synthesize seeded, repeatable maps for oak, quartzite, lime plaster, polished concrete and brass. Each finish uses sRGB colour with a linear normal map carrying roughness in the fourth channel. The oak is mapped per board before bending. An oblique projection carries the veins over the edge of the stone. The brass uses the local room reflection and a finite reflection of the lit globe. The opal combines a reflective outer surface with simulated scattering through the shell.
 
-A half-float cube camera captures the room from inside the globe as the sun moves. Mirrored cameras provide reflections for the floor, worktop and glazing. Secondary views use diffuse copies to avoid recursive reflections. The lamp and bell contact shading assumes the current positions and footprints. Texture synthesis runs on load and can take a few seconds on a cold start.
+A half-float cube camera captures the room from inside the globe as the sun moves. Mirrored cameras provide reflections for the floor, worktop and glazing. Secondary views use diffuse copies to avoid recursive reflections. The lamp and bell contact shading assumes the current positions and footprints. Texture synthesis runs in the background on load.
 
 ## Furnishings
 
@@ -107,13 +119,13 @@ After each numbered step, render and inspect **all six** local times in order. K
 
 The step comparisons use March 20, 2026 at 32° N, 78.5° W and UTC−5. The live view uses the current day.
 
-With the development server running, `node scripts/frames.mjs renders/step-07` photographs the page at all six hours, before a call and at the booking. Add `390x844` for a phone. It needs Chrome and macOS. [Switch between the frames](http://127.0.0.1:5193/renders/step-07/compare.html).
+With the development server running, `node scripts/frames.mjs renders/step-09` photographs the page at all six hours, before a call and at the booking. Add `390x844` for a phone. It needs Chrome and macOS. [Switch between the frames](http://127.0.0.1:5193/renders/step-09/compare.html).
 
 To see the bare room, start the server with `XOPHIE_REVIEW=1 npm run dev` and open [the frame controls](http://127.0.0.1:5193/?review=1). “Render review frames” saves twelve 1920 × 1200 frames without words to `renders/room/`, downsampled from 3840 × 2400. The export route is local to the development server and disabled by default.
 
 To time a frame, run `measure('17:30', 2560, 1440)` in the browser console on the frame controls page. It returns milliseconds for a full redraw. Add `60, 'all', speaking` for the counter view.
 
-Run `npm test` for solar, clock, opening hours, lettering, bounced light, procedural texture and interaction checks and `npm run build` to type-check and build.
+Run `npm test` for solar, clock, opening hours, lettering, framing, still picture, quality level, bounced light, procedural texture and interaction checks and `npm run build` to type-check and build.
 
 ## Layout
 

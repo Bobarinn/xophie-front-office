@@ -1,12 +1,17 @@
 import * as T from 'three/webgpu';
-import { generateMaterials, singleBounce } from './materials';
-import { compose, standing, visitorCamera, type View } from './camera';
-import { lightStudy, silent, type Voice } from './study';
+import { appraise } from './appraise';
+import { compose, visitorCamera } from './camera';
+import { standing, type View } from './framing';
+import type { Backend } from './graphics';
 import { photographic } from './lens';
-import { pace } from './pace';
-import { bell, counter } from './architecture';
-import { solarDay, solarPosition } from './sun';
+import { singleBounce } from './materials';
+import { drained } from './measure';
 import { spread } from './overlay/lettering';
+import { pace } from './pace';
+import type { Tier } from './quality';
+import { inSlices, pause } from './slices';
+import { lightStudy, silent, type Voice } from './study';
+import { solarDay, solarPosition } from './sun';
 import type { visit } from './visit';
 import type { Watch } from './watch';
 
@@ -16,34 +21,59 @@ export const neutral: Pose = { view: standing, voice: silent, press: 0, invite: 
 type Scene = {
   frame: HTMLElement; // sets the size of the picture
   canvas: HTMLCanvasElement;
-  brass: HTMLElement; // laid over the bell
   guest: ReturnType<typeof visit>;
   still: MediaQueryList;
   watch: Watch;
-  webgl: boolean;
+  backend: Backend;
+  tier?: Tier; // chosen by a short speed test if it is not given
+  signal: AbortSignal; // stops the work and closes the room
+  // The camera has moved.
+  moved: (view: View) => void;
   // The part of the picture behind the words, and what to do with its light.
   words: () => { x: number; y: number; w: number; h: number };
   wall: (light: { dark: number; light: number }) => void;
+  // The browser took the graphics chip away. Nothing can be drawn any more.
+  lost: () => void;
 };
 
 // Builds the room and draws it for as long as it is open.
-export async function openRoom({ frame: el, canvas, brass, guest, still, watch, webgl, words, wall }: Scene) {
+export async function openRoom(options: Scene) {
+  const { frame: el, canvas, guest, still, watch, moved: follow, words, wall, signal } = options;
   const renderer = new T.WebGPURenderer({
     canvas,
     // The lens draws the room into its own multisampled plate.
     antialias: false,
     depth: false,
     alpha: false,
-    forceWebGL: webgl,
+    forceWebGL: options.backend === 'webgl',
   });
-  const [surfaces] = await Promise.all([generateMaterials(), renderer.init()]);
+  signal.addEventListener('abort', () => renderer.dispose(), { once: true });
+  await renderer.init();
+  signal.throwIfAborted();
+  let gone = false; // the graphics chip was taken away
+  const report = renderer.onDeviceLost;
+  renderer.onDeviceLost = (info) => {
+    if (signal.aborted) return;
+    report.call(renderer, info);
+    gone = true;
+    options.lost();
+  };
+  // The workers draw the textures while the graphics chip is being timed.
+  const { tier, finish } = await appraise(renderer, el, options.tier);
+  const surfaces = await finish;
+  signal.throwIfAborted();
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   const scene = new T.Scene();
   const camera = visitorCamera();
-  const { key, setLight, plunger, invite } = lightStudy(scene, renderer, surfaces);
-  const lens = photographic(renderer, scene, camera, key);
+  const { key, setLight, plunger, invite, forget } = await inSlices(
+    lightStudy(scene, renderer, surfaces, tier),
+    signal,
+  );
+  await pause();
+  const lens = photographic(renderer, scene, camera, key, tier);
   singleBounce(scene, camera);
+  await pause();
 
   let held = false, // the page stands still while a tool draws
     exact = watch.args.get('solar') === 'exact',
@@ -65,35 +95,6 @@ export async function openRoom({ frame: el, canvas, brass, guest, still, watch, 
     return { day, sun };
   }
 
-  // Lay the clickable area over the bell, never smaller than a fingertip.
-  const corner = new T.Vector3();
-  function follow(across: number, down: number) {
-    let left = Infinity,
-      right = -Infinity,
-      top = Infinity,
-      bottom = -Infinity;
-    for (let i = 0; i < 8; i++) {
-      corner
-        .set(
-          bell[0] + (i & 1 ? 0.053 : -0.053),
-          counter.height + (i & 2 ? 0.072 : 0),
-          bell[1] + (i & 4 ? 0.053 : -0.053),
-        )
-        .project(camera);
-      left = Math.min(left, corner.x);
-      right = Math.max(right, corner.x);
-      top = Math.min(top, -corner.y);
-      bottom = Math.max(bottom, -corner.y);
-    }
-    const w = Math.max(48, ((right - left) / 2) * across),
-      h = Math.max(48, ((bottom - top) / 2) * down);
-    const cx = (((left + right) / 2 + 1) / 2) * across,
-      cy = (((top + bottom) / 2 + 1) / 2) * down;
-    brass.style.width = w.toFixed(1) + 'px';
-    brass.style.height = h.toFixed(1) + 'px';
-    brass.style.transform = `translate(${(cx - w / 2).toFixed(1)}px, ${(cy - h / 2).toFixed(1)}px)`;
-  }
-
   // Read the wall behind the words from the frame that was just drawn. This
   // waits for the GPU, so it is kept for moments when nothing moves.
   const swatch = document.createElement('canvas');
@@ -108,13 +109,40 @@ export async function openRoom({ frame: el, canvas, brass, guest, still, watch, 
     wall(spread(reader.getImageData(0, 0, 32, 24).data));
   }
 
+  // Each finish needs its own shader the first time it is seen, which takes a
+  // few milliseconds. Bring the pieces out one at a time in a tiny picture.
+  function* unpack() {
+    const pieces: T.Object3D[] = [];
+    scene.traverse((o) => o instanceof T.Mesh && o.visible && pieces.push(o));
+    for (const piece of pieces) piece.visible = false;
+    const { date, minutes } = watch.now();
+    // The lens looks for the sunbeams in the shadow map, which exists once a
+    // piece in the sun has been drawn. Draw one for the reflections first.
+    pieces.sort((a, b) => Number(b.receiveShadow) - Number(a.receiveShadow));
+    pieces[0].visible = true;
+    const day = solarDay(watch.args, date, minutes);
+    setLight(solarPosition(day, minutes), exact, lens.look, silent);
+    yield;
+    for (const piece of pieces) {
+      piece.visible = true;
+      forget();
+      render(minutes, 64, 40, date);
+      piece.visible = false;
+      yield;
+    }
+    for (const piece of pieces) piece.visible = true;
+    forget();
+  }
+
   let time = 0, // minutes past midnight in the picture
     reread = 0, // when to look at the clock again
-    judge = 0, // when to look at the wall again
+    judge = Infinity, // when to look at the wall again
     exposed = 0,
     printed = 0,
     pixels = 1;
   const watching: ((seen: ReturnType<typeof render>, time: number) => void)[] = [];
+  // How many device pixels to draw for each pixel of the page.
+  const ratio = (across: number) => Math.min(devicePixelRatio, tier.density, tier.across / across) * tempo.scale;
   function expose() {
     const across = el.clientWidth,
       down = el.clientHeight;
@@ -123,11 +151,11 @@ export async function openRoom({ frame: el, canvas, brass, guest, still, watch, 
     const looked = now >= reread;
     const { date, minutes } = watch.now();
     if (looked) time = minutes;
-    const ratio = Math.min(devicePixelRatio, 2, 2400 / across) * tempo.scale;
-    const seen = render(time, Math.round(across * ratio), Math.round(down * ratio), date, guest.state);
+    const fine = ratio(across);
+    const seen = render(time, Math.round(across * fine), Math.round(down * fine), date, guest.state);
     exposed = now;
-    pixels = Math.max(1, (down * ratio) / 1200);
-    follow(across, down);
+    pixels = Math.max(1, (down * fine) / 1200);
+    follow(guest.state.view);
     print(now);
     if (now >= judge && !running) {
       judge = now + 20000;
@@ -137,7 +165,7 @@ export async function openRoom({ frame: el, canvas, brass, guest, still, watch, 
     for (const tell of watching) tell(seen, time);
     // At real solar speed an update covers less than a screen pixel. Re-read
     // the clock at every tick to avoid drift and catch local date changes.
-    reread = watch.fixed !== null ? Infinity : now + (seen.sun.elevation > -16 ? 500 : 5000);
+    reread = watch.fixed !== null ? Infinity : now + (seen.sun.elevation > -16 ? tier.daylight : 5000);
   }
   function print(now: number) {
     printed = now;
@@ -145,25 +173,29 @@ export async function openRoom({ frame: el, canvas, brass, guest, still, watch, 
   }
   // Draw now, with a fresh look at the clock, the window and the wall.
   function frame() {
-    reread = judge = 0;
-    if (!held && !document.hidden) expose();
+    reread = 0;
+    if (open) judge = 0;
+    if (!held && !gone && !document.hidden && inView) expose();
   }
   // The room is exposed again only when something in it changed. Between
-  // exposures the air and the film move on at about 30 frames a second, which
-  // is also enough for the lamp. The camera and the bell get every frame up to
+  // exposures the air and the film move on at 16 to 33 frames a second, and the
+  // lamp at 33. The camera and the bell get every frame up to
   // 60 a second.
   const tempo = pace();
   let before = 0,
+    inView = true, // some of the picture is on the screen
     running = false, // the last exposure was part of a movement
     moved = false,
     lit = false,
-    next = 0;
+    next = 0,
+    open = false; // the first picture has been drawn
   function tick(now: number) {
+    if (gone) return;
     next = requestAnimationFrame(tick);
     const last = before,
       seconds = Math.min((now - last) / 1000, 0.1);
     before = now;
-    if (held || document.hidden || seconds <= 0) return;
+    if (held || document.hidden || !inView || seconds <= 0) return;
     const change = guest.advance(seconds, now);
     moved ||= change.moved;
     lit ||= change.lit;
@@ -179,15 +211,40 @@ export async function openRoom({ frame: el, canvas, brass, guest, still, watch, 
       running = false;
       tempo.resting(now - last);
     }
-    if (!still.matches && now - printed > 30) print(now);
+    if (!still.matches && now - printed > tier.film) print(now);
   }
 
-  const closing = new AbortController();
-  const { signal } = closing;
+  await inSlices(unpack(), signal);
+  // Shadows are drawn at most once for each refresh of the screen. Without this
+  // the metal would reflect a floor lit as if there were no blinds.
+  await new Promise(requestAnimationFrame);
+  signal.throwIfAborted();
   document.addEventListener('visibilitychange', frame, { signal });
   still.addEventListener('change', frame, { signal });
   const sized = new ResizeObserver(frame);
   sized.observe(el);
+  // Nothing is drawn while the picture is scrolled off the screen.
+  const onScreen = new IntersectionObserver(([entry]) => {
+    const was = inView;
+    inView = entry.isIntersecting;
+    if (inView && !was) frame();
+  });
+  onScreen.observe(el);
+  signal.addEventListener(
+    'abort',
+    () => {
+      sized.disconnect();
+      onScreen.disconnect();
+      cancelAnimationFrame(next);
+    },
+    { once: true },
+  );
+  frame();
+  await drained(renderer);
+  signal.throwIfAborted();
+  if (gone) throw Error('The graphics chip was lost');
+  // Again, now that every shader is ready, to read the wall without a wait.
+  open = true;
   frame();
   next = requestAnimationFrame(tick);
 
@@ -197,6 +254,7 @@ export async function openRoom({ frame: el, canvas, brass, guest, still, watch, 
     camera,
     lens,
     tempo,
+    tier,
     canvas,
     render,
     frame,
@@ -221,12 +279,6 @@ export async function openRoom({ frame: el, canvas, brass, guest, still, watch, 
     set held(value: boolean) {
       held = value;
       if (!value) frame();
-    },
-    close() {
-      closing.abort();
-      sized.disconnect();
-      cancelAnimationFrame(next);
-      renderer.dispose();
     },
   };
 }

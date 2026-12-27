@@ -139,7 +139,7 @@ function blade(parts:Parts,leaf:Mat,stem:Mat,def:Leaf,k:number){
    return {p:curve.getPoint(v).addScaledVector(e,r*sin(a)).addScaledVector(n,r*(cos(a)-.55)),shade:shade+.07};
  },true));
 }
-export function birdOfParadise(parts:Parts,plaster:Mat){
+export function* birdOfParadise(parts:Parts,plaster:Mat){
   parts.frame(planter);
   const vessel=finish('Thrown stoneware',0xd3c0a7,.7);
   vessel.normalMap=plaster.normalMap;vessel.normalScale.setScalar(1.18);
@@ -147,6 +147,10 @@ export function birdOfParadise(parts:Parts,plaster:Mat){
   const loam=finish('Soil',0x352822,.94);
   parts.lathe(loam,[[0,.38],[.191,.38],[.19,.389],[.095,.392],[0,.393]],64);
   const stem=finish('Leaf stems',0x7d9545,.51);
+  yield;
   const leaf=waxyLeaf();
-  crown.forEach((def,k)=>blade(parts,leaf,stem,def,k));
+  for(const [k,def] of crown.entries()){
+    yield;
+    blade(parts,leaf,stem,def,k);
+  }
 }

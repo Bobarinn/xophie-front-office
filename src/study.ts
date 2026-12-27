@@ -1,9 +1,11 @@
 import * as T from 'three/webgpu';
 import { deskReflections } from './materials';
 import type { Surfaces } from './surfaces';
-import type { Lamp } from './bounce';
+import { measureRoom, type Lamp } from './bounce';
+import type { Tier } from './quality';
 import { mix, positionWorld, smoothstep, uniform, vec2 } from 'three/tsl';
-import { architecture, counter, curveRadius, lampCentre } from './architecture';
+import { architecture, lampCentre } from './architecture';
+import { counter, curveRadius } from './plan';
 import { incidentDirection, smooth, type Sun } from './sun';
 import { exteriorShade } from './daylight';
 import { RoomLight, downlight } from './irradiance';
@@ -19,13 +21,15 @@ export const silent: Voice = { glass: 0, room: 0, call: 0 };
 
 const rgbAxis = (v: T.Vector3) => [v.x, v.y, v.z] as const;
 
-export function lightStudy(scene: T.Scene, renderer: T.WebGPURenderer, surfaces: Surfaces) {
-  const { brightness: emission, ivory, linen, privacy, plunger, invite } = architecture(scene, surfaces);
-  const sky = windowSky(scene);
+export function* lightStudy(scene: T.Scene, renderer: T.WebGPURenderer, surfaces: Surfaces, tier: Tier) {
+  const { brightness: emission, ivory, linen, privacy, plunger, invite } = yield* architecture(scene, surfaces, tier);
+  yield;
+  const sky = yield* windowSky(scene, tier);
   const key = new T.DirectionalLight();
-  const orient = daylightShadow(key);
+  const orient = daylightShadow(key, tier);
   exteriorShade(scene);
-  const room = new RoomLight();
+  yield;
+  const room = new RoomLight(yield* measureRoom());
 
   const opal = new T.PointLight(0xffc08a, 1, 4.2, 2);
   opal.position.copy(lampCentre);
@@ -70,7 +74,7 @@ export function lightStudy(scene: T.Scene, renderer: T.WebGPURenderer, surfaces:
     pool,
     pool.target,
   );
-  const probe = deskReflections(scene, renderer, lampCentre, emission, key);
+  const probe = deskReflections(scene, renderer, lampCentre, emission, key, tier);
   const street = new T.Vector3(1, 0.373, 0.359).normalize();
   // The counter and opal are stationary during this study. Refresh their
   // shadow maps only when the light actually changes direction.
@@ -87,6 +91,7 @@ export function lightStudy(scene: T.Scene, renderer: T.WebGPURenderer, surfaces:
     const cos = [Math.cos(light.angle), Math.cos(light.angle * (1 - light.penumbra))] as const;
     return { ...lamp, aim, cos };
   };
+  yield;
   room.setLamp([glow(opal, 0.47), glow(pool, 0.46)]);
   const solved = { el: 999, west: 999, exact: false };
   const setLight = (s: Sun, exact: boolean, look: Look, voice: Voice = silent) => {
@@ -184,7 +189,12 @@ export function lightStudy(scene: T.Scene, renderer: T.WebGPURenderer, surfaces:
     room.level(lit * (1 - 0.45 * dusk));
     ivory.emissiveIntensity = 0.22 + 0.75 * lamp;
     privacy.emissiveIntensity = 0.3 + 0.68 * day;
-    probe(new T.Vector3(s.south, s.up, s.west), exact);
+    probe.look(new T.Vector3(s.south, s.up, s.west), exact);
   };
-  return { key, setLight, plunger, invite };
+  // Redraw the shadows and the reflections next time, whatever has changed.
+  const forget = () => {
+    key.shadow.needsUpdate = pool.shadow.needsUpdate = true;
+    probe.forget();
+  };
+  return { key, setLight, plunger, invite, forget };
 }

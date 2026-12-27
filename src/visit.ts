@@ -1,7 +1,7 @@
 import { callFlow, type Change } from './call';
 import { chime } from './chime';
 import { Ember, Glide, Spring } from './motion';
-import type { View } from './camera';
+import type { View } from './framing';
 import type { Voice } from './study';
 
 const travel = 0.005; // metres the plunger moves

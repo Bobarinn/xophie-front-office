@@ -14,11 +14,14 @@ const ink = luminance(0x17, 0x13, 0x0f),
 // clearly better, so it changes once at dusk and once at dawn. For a while
 // around each change the wall is too grey for either to stand out by itself.
 // `lift`, 0 to 1, is how much of a halo the small words need then.
+// When neither stands out, a shaded wall looks more like a room at dusk than a
+// brightened one does, so pale lettering is preferred by this much.
+const shade = 1.2;
 export function lettering(dark: number, light: number, now?: Tone): { tone: Tone; lift: number } {
   const asInk = (dark + 0.05) / (ink + 0.05),
     asPale = (pale + 0.05) / (light + 0.05);
   const margin = now === 'ink' ? 1.06 : now === 'pale' ? 1 / 1.06 : 1;
-  const tone = asInk * margin >= asPale ? 'ink' : 'pale';
+  const tone = asInk * margin >= asPale * shade ? 'ink' : 'pale';
   const contrast = tone === 'ink' ? asInk : asPale;
   return { tone, lift: Math.min(1, Math.max(0, (5.6 - contrast) / 1.4)) };
 }

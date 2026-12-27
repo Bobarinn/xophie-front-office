@@ -56,8 +56,9 @@ export class Parts{
     const g=new T.LatheGeometry(rings.map(([r,h])=>new T.Vector2(r,h)),sides);
     this.add(m,g.translate(at.x,at.y,at.z),tone);
   }
-  commit(scene:T.Scene){
+  *commit(scene:T.Scene){
     for(const [mat,geos] of this.groups){
+      yield;
       const geo=mergeGeometries(geos);
       const obj=new T.Mesh(geo,mat);
       obj.name=mat.name;

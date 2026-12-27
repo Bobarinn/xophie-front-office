@@ -23,10 +23,11 @@ import {
   screenSize,
 } from 'three/tsl';
 import type { Surface, Surfaces, FinishName } from './surfaces';
+import type { Tier } from './quality';
 
 // Balance the two largest surfaces across separate workers on multicore
 // devices. Only raw bytes cross threads and nothing is regenerated per frame.
-export async function generateMaterials() {
+export async function generateMaterials(size: number) {
   const names: FinishName[] = ['stone', 'oak', 'plaster', 'concrete', 'brass'];
   const concurrency = navigator.hardwareConcurrency || 2;
   const batches =
@@ -55,7 +56,7 @@ export async function generateMaterials() {
               if (--remaining === 0) resolve();
             };
             worker.onerror = (e) => reject(new Error(e.message || 'Surface synthesis failed'));
-            worker.postMessage(batch);
+            worker.postMessage({ names: batch, size });
           }),
       ),
     );
@@ -185,6 +186,7 @@ export function finishes(
   counterHeight: number,
   lamp: Footprint,
   bell: Footprint,
+  { mirror }: Tier,
 ) {
   const wood = maps(surfaces.oak),
     quartz = maps(surfaces.stone),
@@ -247,14 +249,14 @@ export function finishes(
   cove.emissive.set(0xffd29e).multiplyScalar(0.36);
   ivory.emissive.set(0xffd8a4).multiplyScalar(0.68);
 
-  const stoneRadiance = polish(scene, counterHeight, 0.34, quartz.normalMap);
+  const stoneRadiance = polish(scene, counterHeight, 0.34 * mirror, quartz.normalMap);
   const contact = groundObject(lamp).mul(groundObject(bell)).mul(phoneContact());
   stone.colorNode = texture(quartz.map).rgb.mul(contact);
   stone.emissiveNode = stoneRadiance.mul(contact);
   const floorShade=seatingContact();
   // Grey cement. The aggregate carries what warmth there is.
   floor.colorNode=texture(cement.map).rgb.mul(vec3(.95,1,1.13)).mul(floorShade);
-  floor.emissiveNode = polish(scene, 0, 0.22, cement.normalMap).mul(floorShade);
+  floor.emissiveNode = polish(scene, 0, 0.22 * mirror, cement.normalMap).mul(floorShade);
   const materials = {
     oak,
     ash,
@@ -329,6 +331,7 @@ function brassReflection(
   environment: T.CubeTexture,
   lamp: T.Vector3,
   level: T.Node<'float'>,
+  finer: number,
 ) {
   const eye = cameraPosition.sub(positionWorld).normalize();
   const ray = reflect(eye.negate(), normalWorld);
@@ -354,7 +357,7 @@ function brassReflection(
     .mul(smoothstep(1.027, 1.03, positionWorld.y));
   const reflected = positionWorld.add(ray.mul(wall)).sub(centre).normalize();
   const reflectedStone = point.sub(centre).normalize();
-  const lod = spread.mul(295).add(mix(1.5, 1.05, handled)).log2();
+  const lod = spread.mul(295 * finer).add(mix(1.5, 1.05, handled)).log2();
   // Fade between reflection directions instead of sweeping a razor-thin
   // feature across the foot when the ray crosses the stone edge.
   const room = mix(
@@ -421,13 +424,16 @@ export function deskReflections(
   lamp: T.Vector3,
   level: T.Node<'float'>,
   key: T.DirectionalLight,
+  { probe }: Tier,
 ) {
-  const target = new T.CubeRenderTarget(256, {
+  const target = new T.CubeRenderTarget(probe, {
     type: T.HalfFloatType,
     generateMipmaps: true,
     minFilter: T.LinearMipmapLinearFilter,
   });
   const camera = new T.CubeCamera(0.025, 18, target);
+  // The levels of a smaller map hold the same blur one step earlier.
+  const shift = Math.log2(probe / 256);
   camera.position.copy(lamp);
   const proxies: T.Mesh[] = [];
   scene.traverse((o) => {
@@ -458,7 +464,7 @@ export function deskReflections(
       // Straight down, the probe sees the bright pool under the lamp. A metre
       // away the stone is much dimmer, so fade that part of the reflection.
       const down=smoothstep(.02,.4,ray.y.negate()).mul(level.clamp(0,1)).mul(.93).oneMinus();
-      const room=cubeTexture(target.texture,ray).level(float(3.23)).rgb.mul(down);
+      const room=cubeTexture(target.texture,ray).level(float(3.23 + shift)).rgb.mul(down);
       const glancing=normalWorld.dot(eye).clamp(0,1).oneMinus().pow(5);
       // The reflection camera sits inside the opal. Integrate its visible
       // area separately, including the soft tail of the moulded resin.
@@ -477,7 +483,7 @@ export function deskReflections(
     }
     if (m.name === 'brass') {
       m.lightsNode = lights([key]);
-      m.emissiveNode = brassReflection(m, target.texture, lamp, level).mul(m.userData.invite as T.Node<'float'>);
+      m.emissiveNode = brassReflection(m, target.texture, lamp, level, probe / 256).mul(m.userData.invite as T.Node<'float'>);
       proxy.colorWrite = false;
       proxy.depthWrite = false;
     }
@@ -486,11 +492,11 @@ export function deskReflections(
       const eye = cameraPosition.sub(positionWorld).normalize();
       const reflected = reflect(eye.negate(), normalWorld);
       const fresnel = normalWorld.dot(eye).clamp(0, 1).oneMinus().pow(5).mul(0.27).add(0.1);
-      const specular = cubeTexture(target.texture, reflected).level(float(1.95)).rgb;
+      const specular = cubeTexture(target.texture, reflected).level(float(1.95 + shift)).rgb;
       // A cloudy inner layer picks up broad illumination through the wall
       // of the bulb, even on the side facing away from the window.
       const scattered = cubeTexture(target.texture, vec3(0.93, 0.19, -0.04))
-        .level(float(6.7))
+        .level(float(6.7 + shift))
         .rgb.mul(normalWorld.x.mul(0.07).add(0.157))
         .mul(vec3(1, 0.96, 0.89));
       m.emissiveNode = (m.emissiveNode as T.Node<'vec3'>).add(specular.mul(fresnel)).add(scattered);
@@ -500,10 +506,14 @@ export function deskReflections(
   camera.layers.enable(layers.diffuseProbe);
   const last = new T.Vector3(9, 9, 9);
   let lastExact = false;
-  return (sun: T.Vector3, exact: boolean) => {
-    if (lastExact === exact && last.distanceToSquared(sun) < 0.000001) return;
-    camera.update(renderer, scene);
-    last.copy(sun);
-    lastExact = exact;
+  return {
+    look(sun: T.Vector3, exact: boolean) {
+      if (lastExact === exact && last.distanceToSquared(sun) < 0.000001) return;
+      camera.update(renderer, scene);
+      last.copy(sun);
+      lastExact = exact;
+    },
+    // Look again next time, even if the sun has not moved.
+    forget: () => last.setScalar(9),
   };
 }

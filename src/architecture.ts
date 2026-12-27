@@ -5,18 +5,15 @@ import { waitingChairs } from './furnishings/chairs';
 import { birdOfParadise } from './furnishings/plant';
 import { finishes, coordinates, type Finish } from './materials';
 import type { Surfaces } from './surfaces';
+import type { Tier } from './quality';
+import { bell, counter, curveRadius, lamp, room } from './plan';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-// World space is metres. The floor is y=0, south glazing is on +X.
-export const room = { width: 5, depth: 4, height: 2.8 };
-export const counter = { x: 0.33, z: -0.195, width: 2.25, depth: 0.715, height: 1.03, radius: 0.345 };
-export const lampCentre = new T.Vector3(0.605, 1.31, -0.24);
+export const lampCentre = new T.Vector3(...lamp);
 type G = T.BufferGeometry;
 type V = [number, number, number];
 const pi = Math.PI;
-export const curveRadius = 3.45;
-export const bell = [0.028, 0.025] as const;
 const axis = -0.885,
   rad = 0.54,
   spring = 1.83;
@@ -157,7 +154,8 @@ function slab(w: number, d: number, h: number, r: number, bevel: number, detail 
   return geometry;
 }
 
-export function architecture(scene: T.Scene, surfaces: Surfaces) {
+// Yields between pieces, so the page can answer a visitor while it is built.
+export function* architecture(scene: T.Scene, surfaces: Surfaces, tier: Tier) {
   const {
     oak,
     ash,
@@ -175,7 +173,7 @@ export function architecture(scene: T.Scene, surfaces: Surfaces) {
     privacy,
     brightness,
     invite,
-  } = finishes(scene, surfaces, counter.height, [lampCentre.x, lampCentre.z, 0.092], [...bell, 0.052]);
+  } = finishes(scene, surfaces, counter.height, [lampCentre.x, lampCentre.z, 0.092], [...bell, 0.052], tier);
   const batches = new Map<Finish, G[]>();
 
   // A common bend keeps the stone edge, shadow line and cabinet faces concentric.
@@ -249,6 +247,7 @@ export function architecture(scene: T.Scene, surfaces: Surfaces) {
   surface(ceiling, W, D, [0, H, 0], [pi / 2, 0, 0]);
   surface(plaster, D, H, [-W / 2, H / 2, 0], [0, pi / 2, 0]);
   surface(plaster, W, H, [0, H / 2, D / 2], [0, pi, 0]);
+  yield;
   for (const x of [-1.72, -0.52, 0.68, 1.88])
     box(floor, [0.002, 0.001, D], [x, 0, 0], 0, [0, 0, 0], 0.49);
   for (const z of [-1.43, -0.23, 0.97]) box(floor, [W, 0.001, 0.002], [0, 0, z], 0, [0, 0, 0], 0.49);
@@ -297,6 +296,7 @@ export function architecture(scene: T.Scene, surfaces: Surfaces) {
   const sides = 40,
     n = 96 + sides * 2;
   const arch = new T.PlaneGeometry(1, 1, n, profile.length - 1);
+  yield;
   for (let i = 0; i < profile.length; i++) {
     const [radius, z] = profile[i];
     for (let j = 0; j <= n; j++) {
@@ -350,6 +350,7 @@ export function architecture(scene: T.Scene, surfaces: Surfaces) {
   box(cove, [W - 0.18, 0.008, 0.024], [-0.09, 2.779, -1.88]);
   box(ceiling, [W - 0.076, 0.057, D - 0.135], [-0.038, 2.77, 0.0675], 0.002, [0, 0, 0], 0.38);
   surface(ceiling, W - 0.076, D - 0.135, [-0.038, 2.741, 0.0675], [pi / 2, 0, 0]);
+  yield;
   for (const x of [-1.38, 0.16, 1.7])
     for (const z of [-1.62, 0.44]) {
       add(new T.CylinderGeometry(0.049, 0.049, 0.005, 40), shadow, [x, 2.741, z]);
@@ -385,6 +386,7 @@ export function architecture(scene: T.Scene, surfaces: Surfaces) {
   box(ash, [0.079, 0.059, 3.33], [2.508, 2.48, 0.1], 0.002);
   for (const z of [-1.01, 0.1, 1.21]) {
     for (let j = 0; j < 33; j++) {
+      yield;
       // The three blinds hang edge to edge and are drawn to the same angle, so
       // each slat lines up with its neighbour and only wanders a fraction.
       const tilt = -0.17 + 0.006 * Math.sin(11 * j) + 0.0022 * Math.sin(7 * z + 5 * j);
@@ -443,6 +445,7 @@ export function architecture(scene: T.Scene, surfaces: Surfaces) {
       c.z,
     ]);
   for (let i = 0; i < ribs; i++) {
+    yield;
     const t = run * ((i + 0.5) / ribs - 0.5);
     const turn = (Math.sign(t) * Math.max(0, Math.abs(t) - half)) / radius;
     const x = c.x + clamp(t, -half, half) + radius * Math.sin(turn);
@@ -575,9 +578,10 @@ export function architecture(scene: T.Scene, surfaces: Surfaces) {
     [bell[0], c.height, bell[1]],
   );
 
-  function commit() {
+  function* commit() {
     let mesh!: T.Mesh;
     for (const [material, parts] of batches) {
+      yield;
       mesh = new T.Mesh(mergeGeometries(parts), material);
       material.shadowSide = material === globe ? T.FrontSide : T.DoubleSide;
       mesh.castShadow = true;
@@ -588,7 +592,7 @@ export function architecture(scene: T.Scene, surfaces: Surfaces) {
     batches.clear();
     return mesh;
   }
-  commit();
+  yield* commit();
   // The plunger slides through the crown of the bell on its own.
   turned(
     brass,
@@ -607,11 +611,13 @@ export function architecture(scene: T.Scene, surfaces: Surfaces) {
     ],
     [bell[0], c.height, bell[1]],
   );
-  const plunger = commit();
+  const plunger = yield* commit();
   const furniture=new Parts();
+  yield;
   telephone(furniture,c.height);
-  waitingChairs(furniture,oak);
-  birdOfParadise(furniture,plaster);
-  furniture.commit(scene);
+  yield;
+  yield* waitingChairs(furniture,oak);
+  yield* birdOfParadise(furniture,plaster);
+  yield* furniture.commit(scene);
   return { brightness, ivory, linen, privacy, plunger, invite };
 }

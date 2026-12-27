@@ -19,6 +19,7 @@ import {
   vec2,
 } from 'three/tsl';
 import { layers } from './camera';
+import type { Tier } from './quality';
 
 // Points at even density on a ring or disk, in golden-angle order.
 const spiral = (count: number, from: number, to: number) =>
@@ -33,11 +34,12 @@ export const interleaved = () =>
 // Compare at several depths along the ray instead of reading raw depths from
 // a comparison sampler, so the same shader works on WebGPU and WebGL 2.
 // Measure distances relative to the slat plane, including exterior blockers.
-export function daylightShadow(light: T.DirectionalLight) {
+export function daylightShadow(light: T.DirectionalLight, { shadow: across, soft }: Tier) {
   const shadow = light.shadow;
   light.castShadow = true;
   const span = new T.Vector2(10.4, 7.8);
-  shadow.mapSize.set(4096, 3072);
+  shadow.mapSize.set(across, across * 0.75);
+  const texel = 4096 / across; // against the size these offsets were set for
   Object.assign(shadow.camera, {
     left: -span.x / 2,
     right: span.x / 2,
@@ -47,8 +49,8 @@ export function daylightShadow(light: T.DirectionalLight) {
     far: 17,
   });
   shadow.camera.updateProjectionMatrix();
-  shadow.bias = -0.000075;
-  shadow.normalBias = 0.0029;
+  shadow.bias = -0.000075 * texel;
+  shadow.normalBias = 0.0029 * texel;
   const inverseIncidence = uniform(1);
   const angularRadius = uniform(0.00465);
   const scale = vec2(1 / span.x, 1 / span.y);
@@ -148,8 +150,8 @@ export function daylightShadow(light: T.DirectionalLight) {
           }).ElseIf(core.lessThan(4.5).or(reach.greaterThan(0.6)), () => {
             // A texel is 2.5 mm across the ray but many times that along a
             // surface the light only skims. Widen the filter to hide the steps.
-            const finest = clamp(float(0.0004).div(max(incidence, 0.02)), 0.00145, 0.0085);
-            lit.assign(spread(12, max(finest, bound.mul(reach))));
+            const finest = clamp(float(0.0004 * texel).div(max(incidence, 0.02)), 0.00145 * texel, 0.0085 * texel);
+            lit.assign(spread(soft, max(finest, bound.mul(reach))));
           });
         });
       });

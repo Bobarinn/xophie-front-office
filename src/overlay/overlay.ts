@@ -2,11 +2,12 @@ import './fonts.css';
 import './overlay.css';
 import type { Change, Phase } from '../call';
 import type { Appointment, Credit } from '../front-office';
-import type { Tone } from './lettering';
-import { onWall, place, type Layout } from './placement';
+import { lettering, luminance, type Tone } from './lettering';
+import { bellArea, onWall, place, type Layout } from './placement';
+import type { View } from '../framing';
 import { continues, duration, tail, wallClock } from './words';
 
-type Copy = { practice: string; invitation: string; credit?: Credit };
+type Copy = { practice: string; invitation: string; credit?: Credit; voiced: boolean };
 
 const rows = [
   ['patient', 'Patient'],
@@ -22,6 +23,7 @@ const icon = `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke
 </svg>`;
 
 const template = `
+  <img class="xo-poster" alt="" decoding="async" fetchpriority="high" />
   <canvas class="xo-room" role="img" aria-label="A small dental reception. A brass bell, a globe lamp and a phone stand on a curved oak counter, and light falls through the blinds."></canvas>
   <div class="xo-brass" aria-hidden="true"></div>
   <div class="xo-words">
@@ -46,7 +48,7 @@ const template = `
     </div>
     <div class="xo-log">
       <header><h2>Call log</h2><span class="xo-timer" aria-hidden="true"></span></header>
-      <ol></ol>
+      <ol tabindex="0" aria-label="Call log"></ol>
     </div>
   </section>
   <div class="xo-aside" role="log" aria-live="polite" aria-relevant="additions"></div>`;
@@ -61,7 +63,7 @@ const labels: Record<Phase, string> = {
 // Keeps a word such as new-patient on one line.
 const whole = (text: string) => text.replace(/(\p{L})-(?=\p{L})/gu, '$1\u2060-\u2060');
 
-export function overlay(el: HTMLElement, { practice, invitation, credit }: Copy) {
+export function overlay(el: HTMLElement, { practice, invitation, credit, voiced }: Copy) {
   const root = document.createElement('div');
   root.className = 'xo';
   root.dataset.phase = 'idle';
@@ -73,6 +75,7 @@ export function overlay(el: HTMLElement, { practice, invitation, credit }: Copy)
     act = find('.xo-act'),
     captions = find('.xo-caption'),
     ask = find('.xo-ask'),
+    bell = find<HTMLButtonElement>('.xo-bell'),
     label = find('.xo-label'),
     clock = find<HTMLTimeElement>('.xo-now time'),
     status = find('.xo-status'),
@@ -92,6 +95,13 @@ export function overlay(el: HTMLElement, { practice, invitation, credit }: Copy)
       const link = document.createElement('a');
       link.href = address;
       link.textContent = name;
+      // A new tab, so that following it does not hang up on a call.
+      link.target = '_blank';
+      link.rel = 'noopener';
+      const warning = document.createElement('span');
+      warning.className = 'xo-unseen';
+      warning.textContent = ' (opens in a new tab)';
+      link.append(warning);
       line.append(' ', link);
     }
     if (credit.notice) {
@@ -109,7 +119,9 @@ export function overlay(el: HTMLElement, { practice, invitation, credit }: Copy)
     pending: { id: number; text: string } | undefined;
 
   // Heard once each and in order by a screen reader. A caption that is still
-  // growing waits until the speaker pauses.
+  // growing waits until the speaker pauses. In a call with a voice they are not
+  // read out at all: that would talk over the voice, and the microphone would
+  // hear it. They can still be read on the page or in braille.
   function announce(text: string) {
     const line = document.createElement('p');
     line.textContent = text;
@@ -166,13 +178,17 @@ export function overlay(el: HTMLElement, { practice, invitation, credit }: Copy)
   return {
     root,
     canvas: find<HTMLCanvasElement>('.xo-room'),
+    poster: find<HTMLImageElement>('.xo-poster'),
     brass: find('.xo-brass'),
-    button: find<HTMLButtonElement>('.xo-bell'),
+    button: bell,
 
     setPhase({ phase: next, byVisitor }: Change, length: number) {
+      const answered = phase === 'live';
       phase = next;
       root.dataset.phase = next;
       label.textContent = labels[next];
+      if (next === 'ringing' || next === 'live') bell.setAttribute('aria-keyshortcuts', 'Escape');
+      else bell.removeAttribute('aria-keyshortcuts');
       sign();
       if (next === 'ringing' || next === 'idle') {
         settle();
@@ -183,7 +199,11 @@ export function overlay(el: HTMLElement, { practice, invitation, credit }: Copy)
         stamp.textContent = '';
         for (const field of record.querySelectorAll('dd')) field.replaceChildren();
       }
-      if (next === 'ringing') announce('Ringing.');
+      if (next === 'ringing') {
+        announce('Ringing.');
+        // Fetch the lettering for captions now, so the greeting does not change type halfway.
+        void document.fonts.load('italic 28px Newsreader').catch(() => {});
+      }
       if (next === 'live') announce('Xophie answered.');
       if (next === 'ended') {
         settle();
@@ -191,7 +211,8 @@ export function overlay(el: HTMLElement, { practice, invitation, credit }: Copy)
         if (length) timer.textContent = duration(length);
         const heading = length ? 'Call ended, ' + duration(length) : 'Call ended';
         const text = !kept
-          ? 'You hung up before Xophie answered.'
+          ? (byVisitor ? 'You hung up' : 'The call ended') +
+            (answered ? ' before anything was written down.' : ' before Xophie answered.')
           : byVisitor
             ? 'You hung up. The log keeps what happened so far.'
             : 'Nothing went to voicemail. Everything in the log was written during the call.';
@@ -213,6 +234,7 @@ export function overlay(el: HTMLElement, { practice, invitation, credit }: Copy)
         const node = show(who, text, 'speech');
         said = { who, text: full, node };
       }
+      if (voiced) return;
       pending = { id: window.setTimeout(settle, 700), text: `${who}: ${full.trim()}` };
     },
 
@@ -253,8 +275,24 @@ export function overlay(el: HTMLElement, { practice, invitation, credit }: Copy)
       timer.textContent = duration(length);
     },
 
+    // Keep the clickable area over the bell as the camera moves.
+    follow(view: View) {
+      const { x, y, width, height } = bellArea(root.clientWidth, root.clientHeight, view);
+      const { style } = find('.xo-brass');
+      style.width = width.toFixed(1) + 'px';
+      style.height = height.toFixed(1) + 'px';
+      style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+    },
+
     get tone() {
       return root.dataset.tone as Tone;
+    },
+    // The wall before there is any picture of it.
+    wall(colour: string) {
+      root.style.backgroundColor = colour;
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(colour.slice(i, i + 2), 16));
+      const level = luminance(r, g, b);
+      this.letter(lettering(level, level));
     },
     letter({ tone, lift }: { tone: Tone; lift: number }) {
       root.dataset.tone = tone;

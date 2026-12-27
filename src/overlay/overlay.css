@@ -19,11 +19,18 @@
   isolation: isolate;
   overflow: hidden;
   height: 100%;
+  /* When the page is enlarged a lot it scrolls, so that no words are cut off. */
+  min-height: 300px;
   container-type: size;
   background: var(--night);
   color: var(--text);
   font: 400 16px/1.5 var(--sans);
   -webkit-font-smoothing: antialiased;
+}
+@media (max-aspect-ratio: 3 / 2), (max-width: 500px) {
+  .xo {
+    min-height: 480px;
+  }
 }
 .xo[data-tone='ink'] {
   --text: var(--ink);
@@ -55,10 +62,21 @@
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 500ms;
+}
+/* The still picture stays underneath until the room has covered it. */
+.xo-poster {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: -2;
+  max-width: none;
+}
+.xo-poster:not([src]) {
+  display: none;
 }
 .xo[data-ready] .xo-room {
   opacity: 1;
+  transition: opacity 900ms;
 }
 .xo-brass {
   position: absolute;
@@ -69,7 +87,9 @@
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.xo-aside {
+/* Read out, but not shown. */
+.xo-aside,
+.xo-unseen {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -87,9 +107,19 @@
 .xo-credit,
 .xo-now,
 .xo-line {
-  text-shadow:
-    0 0 14px rgb(var(--halo) / calc(var(--lift, 0) * 0.75)),
-    0 0 4px rgb(var(--halo) / calc(var(--lift, 0) * 0.5));
+  text-shadow: 0 0 20px rgb(var(--halo) / calc(var(--lift, 0) * 0.95));
+}
+/* The same help for the words as a whole: the wall behind them is a little
+   darker or lighter, too gradually to have an edge. */
+.xo-words::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -52% -30% -24%;
+  background: radial-gradient(closest-side, rgb(var(--halo) / 0.42) 45%, rgb(var(--halo) / 0.3) 65%, transparent);
+  opacity: var(--lift, 0);
+  transition: opacity 900ms;
+  pointer-events: none;
 }
 /* Large type needs less help, and a tight halo on it looks like a shadow. */
 .xo:not([data-layout='stacked']) .xo-line > :last-child {
@@ -134,7 +164,7 @@
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
-.xo-credit span {
+.xo-credit > span {
   display: block;
 }
 .xo-credit a:hover {
@@ -214,9 +244,13 @@
 .xo-bell:active .xo-face {
   scale: 0.97;
 }
-.xo-bell:focus-visible {
+.xo-bell:focus-visible,
+.xo-log ol:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 4px;
+}
+.xo-log ol:focus-visible {
+  outline-color: currentColor;
 }
 .xo-face svg {
   flex: none;
@@ -428,6 +462,13 @@
   .xo-words {
     display: contents;
   }
+  .xo-words::before {
+    inset: auto;
+    left: calc(var(--left) - 90px);
+    top: calc(var(--top) - 100px);
+    width: calc(var(--width) + 180px);
+    height: calc(var(--height) + 160px);
+  }
   .xo-wall {
     display: contents;
   }
@@ -526,6 +567,12 @@
   }
 }
 .xo[data-layout='stacked']:not([data-phase='idle']) {
+  .xo-words::before {
+    left: calc(var(--said-left) - 90px);
+    top: calc(var(--said-top) - 90px);
+    width: calc(var(--said-width) + 180px);
+    height: 320px;
+  }
   :is(.xo-intro, .xo-credit) {
     display: none;
   }
@@ -536,11 +583,30 @@
 
 /* Low ---------------------------------------------------------------------- */
 
+.xo[data-layout='low']:not([data-phase='idle']) .xo-now {
+  display: none;
+}
+
 .xo[data-layout='low'] {
   .xo-intro,
-  .xo-credit span,
   .xo-more {
     display: none;
+  }
+  .xo-words {
+    align-content: start;
+  }
+  /* The lamp stands where the clock would be, so it moves up beside the name. */
+  .xo-now {
+    position: absolute;
+    right: 0;
+    top: 0;
+    font-size: 13px;
+    line-height: 22px;
+  }
+  .xo-now time {
+    display: inline;
+    margin-right: 0.4em;
+    font-size: 13px;
   }
   .xo-credit {
     margin-top: 6px;
@@ -578,6 +644,21 @@
   .xo-now {
     white-space: nowrap;
   }
+  /* The smallest phones, or a page enlarged a great deal. */
+  @container (width < 700px) {
+    .xo-status {
+      display: none;
+    }
+    .xo-credit {
+      margin-top: 3px;
+    }
+    .xo-act {
+      margin-top: 8px;
+    }
+    .xo-face {
+      height: 44px;
+    }
+  }
   .xo-record {
     top: 12px;
     right: 14px;
@@ -606,6 +687,47 @@
   }
   .xo-log ol {
     min-height: 0;
+  }
+}
+
+/* Contrast ----------------------------------------------------------------- */
+
+@media (prefers-contrast: more) {
+  .xo {
+    --rule: #5c5348;
+  }
+  /* The words stand on a plain card instead of the wall. */
+  .xo:not([data-layout='stacked']) .xo-words::before {
+    inset: -16px -40px -16px -18px;
+    border-radius: 6px;
+    background: rgb(var(--halo));
+    opacity: 1;
+  }
+  .xo[data-layout='stacked'] :is(.xo-mark, .xo-title, .xo-line) {
+    border-radius: 4px;
+    background: rgb(var(--halo));
+    box-shadow: 0 0 0 8px rgb(var(--halo));
+  }
+  .xo :is(.xo-practice, .xo-card dt, .xo-log li time) {
+    color: inherit;
+  }
+  /* On a phone the log is part of the paper sheet and needs no ground. */
+  .xo:not([data-layout='stacked']) .xo-log {
+    background: var(--night);
+  }
+}
+/* The system picks the colours and paints a plain strip behind each line. */
+@media (forced-colors: active) {
+  .xo-words::before {
+    display: none;
+  }
+  .xo-face,
+  .xo-card,
+  .xo-log {
+    border: 1px solid;
+  }
+  .xo-bell:hover .xo-face {
+    border-color: Highlight;
   }
 }
 
@@ -653,7 +775,7 @@
   .xo-line.is-leaving {
     display: none;
   }
-  .xo :is(.xo-mark, .xo-title, .xo-intro, .xo-credit, .xo-now, .xo-line, .xo-room) {
+  .xo :is(.xo-mark, .xo-title, .xo-intro, .xo-credit, .xo-now, .xo-line) {
     transition: none;
   }
 }

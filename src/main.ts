@@ -10,10 +10,10 @@ mountFrontOffice(document.querySelector<HTMLElement>('#office')!, {
   params,
   review,
   practice: 'Brightside Dental, Dallas',
-  ...(live && { onRing: liveCall(), invitation: 'Ring the bell and talk to it.' }),
+  ...(live && { onRing: liveCall(), voiced: true, invitation: 'Ring the bell and talk to it.' }),
   credit: {
-    text: 'A portfolio project by Kolade Abobarin.',
-    links: { GitHub: 'https://github.com/Bobarinn' },
+    text: 'A portfolio project by Kolade Victor Abobarin.',
+    links: { GitHub: 'https://github.com/Bobarinn/xophie-front-office' },
     ...(live && { notice: 'Calls are saved as text.' }),
   },
   // Shift+T opens the time scrubber. Its code is fetched only when it is used.

@@ -3,15 +3,15 @@
 // the booking and takes a second frame.
 //
 //   npm run dev                                     in another terminal
-//   node scripts/frames.mjs renders/step-07         1920 × 1200, all six hours
-//   node scripts/frames.mjs renders/step-07 390x844 17:30 19:30
+//   node scripts/frames.mjs renders/step-09         1920 × 1200, all six hours
+//   node scripts/frames.mjs renders/step-09 390x844 17:30 19:30
 //
-// It needs Chrome, uses a throwaway profile, and shrinks the frames with sips,
-// which comes with macOS. CHROME can name another Chromium.
-import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+// It needs Chrome, and shrinks the frames with sips,
+// which comes with macOS.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { open, wait } from './browser.mjs';
 
 const [folder, size = '1920x1200', ...asked] = process.argv.slice(2);
 if (!folder) throw Error('Name a folder for the frames');
@@ -19,78 +19,10 @@ const [width, height] = size.split('x').map(Number);
 const phone = width < 600;
 const hours = asked.length ? asked : ['06:30', '09:00', '12:30', '17:30', '19:30', '23:00'];
 const place = 'date=2026-03-20&lat=32&lon=-78.5&tz=-5';
-const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 mkdirSync(folder, { recursive: true });
 
-async function open() {
-  const profile = mkdtempSync(join(tmpdir(), 'xophie-frames-'));
-  const child = spawn(
-    chrome,
-    ['--headless=new', '--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run',
-      '--enable-unsafe-webgpu', '--disable-background-networking', '--mute-audio', '--hide-scrollbars', 'about:blank'],
-    { stdio: ['ignore', 'ignore', 'pipe'] },
-  );
-  const url = await new Promise((done, fail) => {
-    let text = '';
-    child.on('error', fail);
-    child.stderr.on('data', (data) => {
-      text += data;
-      const found = text.match(/ws:\/\/\S+/);
-      if (found) done(found[0]);
-    });
-    setTimeout(() => fail(Error('Chrome did not start')), 20000).unref();
-  });
-  const socket = new WebSocket(url);
-  await new Promise((done) => (socket.onopen = done));
-  const waiting = new Map();
-  let id = 0;
-  socket.onmessage = ({ data }) => {
-    const { id: at, result, error } = JSON.parse(data);
-    if (!waiting.has(at)) return;
-    const [done, fail] = waiting.get(at);
-    waiting.delete(at);
-    if (error) fail(Error(error.message));
-    else done(result);
-  };
-  const send = (method, params = {}, sessionId) =>
-    new Promise((done, fail) => {
-      waiting.set(++id, [done, fail]);
-      socket.send(JSON.stringify({ id, method, params, sessionId }));
-      setTimeout(() => fail(Error(method + ' got no answer')), 20000).unref();
-    });
-  const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
-  const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
-  const page = (method, params) => send(method, params, sessionId);
-  await page('Page.enable');
-  await page('Emulation.setFocusEmulationEnabled', { enabled: true });
-  await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: phone });
-  const run = async (expression) => {
-    const { result, exceptionDetails } = await page('Runtime.evaluate', { expression, returnByValue: true });
-    if (exceptionDetails) throw Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
-    return result.value;
-  };
-  return {
-    page,
-    run,
-    async until(expression, limit = 30000) {
-      for (const start = Date.now(); Date.now() - start < limit; await wait(80))
-        if (await run(expression).catch(() => false)) return;
-      throw Error('Gave up waiting for ' + expression);
-    },
-    async close() {
-      socket.close();
-      const gone = new Promise((done) => child.once('exit', done));
-      child.kill();
-      await Promise.race([gone, wait(3000)]);
-      child.kill('SIGKILL');
-      rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    },
-  };
-}
-
 async function shoot(times) {
-  const { page, run, until, close } = await open();
+  const { page, run, until, close } = await open(width, height, phone);
   const save = async (name) => {
     // Chrome stalls on a PNG of this size.
     const { data } = await page('Page.captureScreenshot', { format: 'jpeg', quality: 98 });

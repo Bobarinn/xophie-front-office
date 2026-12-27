@@ -1,3 +1,5 @@
+import { atOnce } from './slices.ts';
+
 // Diffuse light transport inside the room, solved on the CPU. The enclosure is
 // cut into patches a few tens of centimetres wide. Their view of each other is
 // fixed, so it is measured once. When the sun moves, only the light landing on
@@ -150,12 +152,16 @@ export interface Sources {
   lamps: Lamp[];
 }
 
-export function bounceSolver() {
+export const bounceSolver = () => atOnce(measureRoom());
+
+// Measures what each patch can see of the others, a few rows at a time.
+export function* measureRoom() {
   const patches = enclosure();
   const count = patches.length;
   // Share of the view from patch i that is filled by patch j.
   const view = new Float32Array(count * count);
   for (let i = 0; i < count; i++) {
+    if (i % 32 === 0) yield;
     const a = patches[i];
     for (let j = i + 1; j < count; j++) {
       const b = patches[j];
@@ -180,6 +186,7 @@ export function bounceSolver() {
   const seen = new Float32Array(cells * count * 3);
   const total = new Float32Array(cells * 6);
   for (let c = 0; c < cells; c++) {
+    if (c % 32 === 0) yield;
     const cell = [c % nx, Math.floor(c / nx) % ny, Math.floor(c / nx / ny)];
     const at = cell.map(
       (n, k) => bounds.min[k] + ((n + 0.5) / [nx, ny, nz][k]) * (bounds.max[k] - bounds.min[k]),
@@ -363,3 +370,4 @@ export function bounceSolver() {
     landing: () => landing,
   };
 }
+export type Solver = ReturnType<typeof bounceSolver>;

@@ -27,6 +27,7 @@ import {
 } from 'three/tsl';
 import { aperture } from './bounce';
 import { interleaved } from './penumbra';
+import type { Tier } from './quality';
 
 type F = T.Node<'float'>;
 type V2 = T.Node<'vec2'>;
@@ -36,8 +37,6 @@ type V4 = T.Node<'vec4'>;
 // Focus sits on the bell and the front of the lamp. The blur of a point at
 // infinity is a share of the picture height, as with a 28 mm lens at f/2.8.
 const focus = { distance: 2.2, infinity: 0.0062 };
-const steps = 12;
-const motes = 900;
 
 // Fine silver grain, tileable. A light blur gives clumps of about a pixel and
 // a half, and the variance is restored afterwards.
@@ -76,6 +75,7 @@ export function photographic(
   scene: T.Scene,
   camera: T.PerspectiveCamera,
   key: T.DirectionalLight,
+  { beam: steps, blur: count, motes }: Tier,
 ) {
   const target = (samples = 0, depthBuffer = false) =>
     new T.RenderTarget(1, 1, { type: T.HalfFloatType, samples, depthBuffer, generateMipmaps: false });
@@ -161,7 +161,7 @@ export function photographic(
     const light = float(0).toVar();
     If(span.greaterThan(0.002), () => {
       // A 3 × 3 magic square. The print averages the same footprint, which
-      // cancels the pattern and leaves the equivalent of 108 steps.
+      // cancels the pattern and leaves the equivalent of nine times the steps.
       const cell = screenCoordinate.xy.floor().mod(3).toVar();
       const order = cell.x.mul(7).add(cell.y.mul(4)).add(cell.x.mul(cell.y).mul(3)).mod(9);
       const offset = order.add(0.5).div(9).toVar();
@@ -226,7 +226,6 @@ export function photographic(
     If(radius.greaterThan(0.45), () => {
       const sum = colour.toVar(),
         weight = float(1).toVar();
-      const count = 13;
       // Turn the pattern at each pixel. A point of light then blurs to a disc
       // instead of a star, and the grain covers what noise is left.
       const turn = interleaved().toVar();

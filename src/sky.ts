@@ -16,10 +16,11 @@ import {
 } from 'three/tsl';
 import { sky } from 'three/addons/objects/SkyMesh.js';
 import { smooth, type Sun } from './sun';
+import type { Tier } from './quality';
 
 // The view beyond the glazing, by direction. Red is a distant ridge, green the
 // cover of the nearer trees and lawn, blue the stars, alpha the light on leaves.
-function horizon() {
+function* horizon() {
   const w = 1024,
     h = 512;
   const data = new Uint8Array(w * h * 4);
@@ -30,6 +31,7 @@ function horizon() {
   const cover = new Float32Array(w * h),
     tone = new Float32Array(w * h);
   for (let x = 0; x < w; x++) {
+    if (x % 64 === 0) yield;
     const ridge = 262 + 7 * wave(x, 1.7) + 3 * Math.sin(x * 0.21) + 2 * Math.sin(x * 0.47);
     // A lawn falls away from the building toward a clipped hedge.
     const hedge = 176 + 3 * wave(x, 4.1);
@@ -65,12 +67,14 @@ function horizon() {
   for (let x = 0; x < w; x++)
     for (let y = 170; y < 212 + 6 * wave(x, 2.6); y++) (cover[x + y * w] = 1), (tone[x + y * w] = 0.24);
   for (let j = 0; j < 620; j++) {
+    if (j % 150 === 0) yield;
     const x = rand() * w,
       rise = Math.pow(rand(), 0.8);
     clump(x, 172 + rise * (58 + 9 * wave(x, 2.6)), 5 + 7 * rand(), 0.27 + 0.16 * rise + 0.09 * rand());
   }
   // The hedge is clipped, so its leaves are small and its top catches the light.
   for (let j = 0; j < 1500; j++) {
+    if (j % 500 === 0) yield;
     const x = rand() * w,
       rise = rand();
     clump(x, 151 + rise * 24 + 3 * wave(x, 4.1), 2.5 + 3 * rand(), 0.24 + 0.2 * rise + 0.08 * rand());
@@ -82,6 +86,7 @@ function horizon() {
     depth: rand(),
   })).sort((a, b) => a.depth - b.depth);
   for (const tree of trees) {
+    yield;
     const foot = 168,
       tall = tree.top - foot;
     for (let y = foot - 4; y < foot + tall * 0.6; y++)
@@ -101,6 +106,7 @@ function horizon() {
       );
     }
   }
+  yield;
   for (let i = 0; i < w * h; i++) {
     data[4 * i + 1] = 255 * cover[i];
     data[4 * i + 3] = 255 * Math.max(0, Math.min(1, tone[i]));
@@ -120,7 +126,7 @@ function horizon() {
   return t;
 }
 
-export function windowSky(scene: T.Scene) {
+export function* windowSky(scene: T.Scene, { mirror }: Tier) {
   const view = positionWorld.sub(cameraPosition).normalize();
   const atmosphere = sky(view);
   atmosphere.rayleigh.value = 1.8;
@@ -133,7 +139,7 @@ export function windowSky(scene: T.Scene) {
   const hill = uniform(new T.Color());
   const starLight = uniform(0);
   const uv = view.zy.div(view.x.max(0.1)).mul(vec2(0.87, 1.49)).add(vec2(1.07, 0.5));
-  const veil = texture(horizon(), uv);
+  const veil = texture(yield* horizon(), uv);
   const air = mix(lowSky, zenith, smoothstep(-0.045, 0.27, view.y));
   const stars = vec3(0.78, 0.86, 1)
     .mul(veil.b)
@@ -156,7 +162,7 @@ export function windowSky(scene: T.Scene) {
   // Reflection at the two surfaces of the window. The room is faint in
   // daylight and becomes visible when the exterior falls below its luminance.
   // Set the glazing on the visitor layer so the desk probe sees the sky once.
-  const pane = reflector({ resolutionScale: 0.25, generateMipmaps: true, bounces: false });
+  const pane = reflector({ resolutionScale: 0.25 * mirror, generateMipmaps: true, bounces: false });
   pane.target.rotation.y = -Math.PI / 2;
   pane.target.position.x = 2.682;
   scene.add(pane.target);

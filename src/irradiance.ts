@@ -10,7 +10,7 @@ import {
   uniform,
   vec3,
 } from 'three/tsl';
-import { aperture, bounceSolver, bounds, grid, type Lamp, type Sources } from './bounce';
+import { aperture, bounds, grid, type Lamp, type Solver, type Sources } from './bounce';
 
 type Vec = T.Node<'vec3'>;
 
@@ -23,12 +23,11 @@ export class RoomLight extends T.Light {
   readonly blinds = uniform(new T.Color(0));
   readonly hall = uniform(new T.Color(0));
   readonly fittings: ReturnType<typeof downlight>[] = [];
-  private solver = bounceSolver();
   private texels: Uint16Array;
   private daylight = new Float32Array(0);
   private lamplight = new Float32Array(0);
 
-  constructor() {
+  constructor(private solver: Solver) {
     super(0xffffff, 1);
     const { nx, ny, nz } = grid;
     this.texels = new Uint16Array(nx * ny * nz * 6 * 4);

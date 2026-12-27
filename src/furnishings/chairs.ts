@@ -144,8 +144,9 @@ function frame(parts:Parts,wood:Mat,pad:Mat,phase:number){
    return {p,s:h*.93,t:u*.84+phase,shade:j>5?.25:.65};
  },true));
 }
-export function waitingChairs(parts:Parts,oak:Mat){
+export function* waitingChairs(parts:Parts,oak:Mat){
  const fabric=textile();
+ yield;
  const thread=finish('Sewn piping',0x79806a,.94);
  const glides=finish('Rubber glides',0x302922,.74);
  // The same pale oak as the desk, a shade deeper from handling. The map is
@@ -157,6 +158,8 @@ export function waitingChairs(parts:Parts,oak:Mat){
  for(const [index,placement] of chairs.entries()){
    parts.frame(placement);
    pads(parts,fabric,thread,.592*index);
+   yield;
    frame(parts,wood,glides,.35*index);
+   yield;
  }
 }
