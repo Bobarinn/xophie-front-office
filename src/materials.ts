@@ -125,6 +125,7 @@ function polish(scene: T.Scene, height: number, scale: number, finish: T.DataTex
     .mul(8.4)
     .add(height > 0 ? 0.18 : 0.9)
     .add(screenSize.y.div(1200).log2())
+    .sub(0.36)
     .max(0);
   const radiance = plane.sample(uv).level(blur).rgb;
   const facing = normalView.dot(positionViewDirection).clamp(0, 1);
@@ -189,6 +190,22 @@ export function finishes(
     metal = maps(surfaces.brass);
   const plaster = mapped(lime);
   const ceiling = mapped(lime, 0xfffdfb, 0.4, 1.03);
+  // Years of trowelling, sun and passing hands. Broad patches come from the
+  // same map read at a larger scale. Scuffs gather at the skirting, and the
+  // arch darkens a little at shoulder height where people turn the corner.
+  const broad = (scale: number, x: number, y: number) =>
+    texture(lime.map, positionWorld.xy.add(positionWorld.zz.mul(vec2(0.7, 0.2))).mul(scale).add(vec2(x, y)))
+      .level(float(2.5))
+      .g.div(0.75);
+  const patches = broad(0.115, 0.13, 0.61).pow(1.6).mul(broad(0.31, 0.71, 0.27).pow(0.9));
+  const low = positionWorld.y.sub(0.09).max(0);
+  const scuff = low.mul(-5.5).exp().mul(broad(1.7, 0.4, 0.2).oneMinus().mul(3.4).add(0.2).clamp(0, 1)).mul(0.2);
+  const corner = positionWorld.xz.sub(vec2(-0.345, -2)).length().mul(-13).exp();
+  const touch = positionWorld.y.sub(1.22).div(0.3);
+  const hands = corner.mul(touch.mul(touch).negate().exp()).mul(0.13);
+  plaster.colorNode = texture(lime.map)
+    .rgb.mul(patches.clamp(0.9, 1.06))
+    .mul(vec3(scuff.add(hands)).mul(vec3(0.85, 1, 1.2)).oneMinus());
   const oak = mapped(wood),
     ash = mapped(wood, 0xd4cbc3, 0.82, 1.08);
   const stone = mapped(quartz),
@@ -221,13 +238,14 @@ export function finishes(
   cove.emissive.set(0xffd29e).multiplyScalar(0.36);
   ivory.emissive.set(0xffd8a4).multiplyScalar(0.68);
 
-  const stoneRadiance = polish(scene, counterHeight, 0.45, quartz.normalMap);
+  const stoneRadiance = polish(scene, counterHeight, 0.34, quartz.normalMap);
   const contact = groundObject(lamp).mul(groundObject(bell)).mul(phoneContact());
   stone.colorNode = texture(quartz.map).rgb.mul(contact);
   stone.emissiveNode = stoneRadiance.mul(contact);
   const floorShade=seatingContact();
-  floor.colorNode=texture(cement.map).rgb.mul(floorShade);
-  floor.emissiveNode = polish(scene, 0, 0.28, cement.normalMap).mul(floorShade);
+  // Grey cement. The aggregate carries what warmth there is.
+  floor.colorNode=texture(cement.map).rgb.mul(vec3(.95,1,1.13)).mul(floorShade);
+  floor.emissiveNode = polish(scene, 0, 0.22, cement.normalMap).mul(floorShade);
   const materials = {
     oak,
     ash,
@@ -392,7 +410,6 @@ export function deskReflections(
   lamp: T.Vector3,
   level: T.Node<'float'>,
   key: T.DirectionalLight,
-  fill: T.PointLight,
 ) {
   const target = new T.CubeRenderTarget(256, {
     type: T.HalfFloatType,
@@ -454,9 +471,6 @@ export function deskReflections(
       proxy.depthWrite = false;
     }
     if (m.name === 'globe') {
-      m.lightsNode = lights(
-        scene.children.filter((o): o is T.Light => o instanceof T.Light && o !== fill),
-      );
       // Retain narrow window reflections on the polished outer glass.
       const eye = cameraPosition.sub(positionWorld).normalize();
       const reflected = reflect(eye.negate(), normalWorld);

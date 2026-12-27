@@ -1,12 +1,12 @@
 # Xophie front office
 
-Step 4 adds the desk phone, a large plant and two waiting chairs to the standalone room. The site and application remain separate. There is no call interaction yet.
+Step 5 adds bounced light, sunbeams and the softness of a real lens to the standalone room. The site and application remain separate. There is no call interaction yet.
 
-[Motion reference for the public site](MOTION.md) · [Room study](renders/step-01/README.md) · [Sunlight study](renders/step-02/README.md) · [Materials](renders/step-03/README.md) · [Phone, plant and chairs](renders/step-04/README.md) · [Compare Steps 3 and 4](renders/step-04/compare.html)
+[Motion reference for the public site](MOTION.md) · [Room study](renders/step-01/README.md) · [Sunlight study](renders/step-02/README.md) · [Materials](renders/step-03/README.md) · [Phone, plant and chairs](renders/step-04/README.md) · [Light, air and lens](renders/step-05/README.md) · [Compare Steps 4 and 5](renders/step-05/compare.html)
 
 ## Preview
 
-With Node 24, run `npm ci` and `npm run dev`. Open [the visitor view](http://127.0.0.1:5193/). The renderer draws on load and resize. It uses WebGPU with a WebGL 2 fallback. Append `?webgl=1` to check the fallback.
+With Node 24, run `npm ci` and `npm run dev`. Open [the visitor view](http://127.0.0.1:5193/). The room is drawn on load, on resize and as the sun moves. Between those, only dust and grain are redrawn, at about 30 frames a second. With reduced motion they hold still. It uses WebGPU with a WebGL 2 fallback. Append `?webgl=1` to check the fallback.
 
 Press **Shift+T** to reveal the time scrubber, use the arrow keys to step by one minute, and press **Escape** to hide it. The six buttons jump to review times. **Local now** resumes the clock. The live page re-reads the local clock and pauses rendering when the document is hidden.
 
@@ -19,7 +19,13 @@ Press **Shift+T** to reveal the time scrubber, use the arrow keys to step by one
 
 The clock uses the fractional year, equation of time and solar declination from [NOAA’s solar position equations](https://gml.noaa.gov/grad/solcalc/solareqns.PDF). The geometric elevation drives the atmospheric sky and the transitions between sunlight, twilight, streetlight and lamp light. Three banks of 33 slats cast shadows, with some rays intercepted by procedural exterior branches.
 
-The shadow filter adapts the blocker search and filtering idea from [Fernando’s percentage-closer soft shadows](https://developer.download.nvidia.com/shaderlibrary/docs/shadow_PCSS.pdf). It tests four depths relative to the window plane, corrects for surface slope and takes 24 samples across the resulting disk. The desk and floor use area lights to approximate reflected sunlight. Lamp shadow caching assumes the geometry stays still during this step.
+The shadow filter adapts the blocker search and filtering idea from [Fernando’s percentage-closer soft shadows](https://developer.download.nvidia.com/shaderlibrary/docs/shadow_PCSS.pdf). It first follows the ray back to the window and stops if a wall is in the way. Then it tests four depths relative to the window plane, corrects for surface slope and takes 12 samples across the resulting disk. Lamp shadow caching assumes the geometry stays still during this step.
+
+Reflected light is solved on the CPU in `src/bounce.ts`. The room is cut into about 850 patches whose view of each other is measured once, in roughly 150 ms at startup. When the sun has moved a quarter of a degree, six reflections are solved again in about 25 ms and stored in a coarse volume that every surface reads (`src/irradiance.ts`). The desk lamp is solved once and scaled, so its level can change on every frame. The patches use simple boxes for the desk and leave out the chairs, plant and phone.
+
+## Lens
+
+`src/lens.ts` turns the rendered room into a photograph. It marches view rays through the sun's shadow map for the beams, then adds glow, blur behind the focal distance, vignette, white balance, AgX tone mapping and grain. Focus sits on the bell and the front of the lamp. Exposure, white balance and haze for each hour are set in `src/study.ts`.
 
 ## Finishes
 
@@ -37,9 +43,11 @@ After each numbered step, render and inspect **all six** local times in order. K
 
 The interaction ideas in the motion reference are saved for later. The step comparisons use March 20, 2026 at 32° N, 78.5° W and UTC−5. The live view uses the current day.
 
-Start the development server with `XOPHIE_REVIEW=1 npm run dev` and open [the frame controls](http://127.0.0.1:5193/?review=1). “Render six studies” replaces the six 1920 × 1200 JPEGs in `renders/step-04/` with frames downsampled from 3840 × 2400. [Compare Steps 3 and 4](http://127.0.0.1:5193/renders/step-04/compare.html) at the same time and framing. The export route is local to the development server and disabled by default.
+Start the development server with `XOPHIE_REVIEW=1 npm run dev` and open [the frame controls](http://127.0.0.1:5193/?review=1). “Render six studies” replaces the six 1920 × 1200 JPEGs in `renders/step-05/` with frames downsampled from 3840 × 2400. [Compare Steps 4 and 5](http://127.0.0.1:5193/renders/step-05/compare.html) at the same time and framing. The export route is local to the development server and disabled by default.
 
-Run `npm test` for solar, clock and procedural texture checks and `npm run build` to type-check and build.
+To time a frame, run `measure('17:30', 2560, 1440)` in the browser console on the frame controls page. It returns milliseconds for a full redraw.
+
+Run `npm test` for solar, clock, bounced light and procedural texture checks and `npm run build` to type-check and build.
 
 ## Layout
 

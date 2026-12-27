@@ -2,6 +2,7 @@ import * as T from 'three/webgpu';
 import { generateMaterials, singleBounce } from './materials';
 import { visitorCamera } from './camera';
 import { lightStudy } from './study';
+import { photographic } from './lens';
 import { clock, hours, localMinutes, parseTime, solarDay, solarPosition } from './sun';
 
 const canvas = document.querySelector('canvas')!;
@@ -18,20 +19,23 @@ const inReview = import.meta.env.DEV && args.has('review');
 async function boot() {
   const renderer = new T.WebGPURenderer({
     canvas,
-    antialias: true,
+    // The lens draws the room into its own multisampled plate.
+    antialias: false,
+    depth: false,
     alpha: false,
     forceWebGL: args.has('webgl'),
   });
   const [surfaces] = await Promise.all([generateMaterials(), renderer.init()]);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
-  renderer.toneMapping = T.ACESFilmicToneMapping;
   const scene = new T.Scene();
-  const setLight = lightStudy(scene, renderer, surfaces);
   let fixed = parseTime(args.get('time')) ?? (inReview ? parseTime('17:30') : null);
   let capturing = false;
   let timer = 0;
   const camera = visitorCamera(1920, 1200);
+  const { key, setLight } = lightStudy(scene, renderer, surfaces);
+  const lens = photographic(renderer, scene, camera, key);
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
   singleBounce(scene, camera);
   let width = 0,
     height = 0;
@@ -53,9 +57,19 @@ async function boot() {
     }
     const day = solarDay(capturing ? args : clockArgs, now, minutes);
     const sun = solarPosition(day, minutes);
-    setLight(sun, exact.checked);
-    renderer.render(scene, camera);
+    setLight(sun, exact.checked, lens.look);
+    lens.expose(w, h);
     return { day, sun };
+  }
+  // Air moves slowly and film runs at 24 frames. Repeat the print at about 30
+  // and leave the exposure alone until the clock or the window changes.
+  let printed = 0,
+    pixels = 1;
+  function idle(now: number) {
+    requestAnimationFrame(idle);
+    if (capturing || document.hidden || still.matches || now - printed < 32) return;
+    printed = now;
+    lens.finish(now / 1000, pixels);
   }
   function frame() {
     clearTimeout(timer);
@@ -69,6 +83,8 @@ async function boot() {
       Math.round(innerHeight * ratio),
       now,
     );
+    pixels = Math.max(1, (innerHeight * ratio) / 1200);
+    lens.finish(still.matches ? 0 : performance.now() / 1000, pixels);
     const stamp = clock(time);
     document.title = 'Xophie • ' + stamp + ' • ' + (isGPU ? 'WebGPU' : 'WebGL 2');
     slider.value = String(Math.floor(time));
@@ -135,6 +151,7 @@ async function boot() {
         for (const time of hours) {
           status.value = 'Capturing ' + time;
           render(parseTime(time)!, proof.width * 2, proof.height * 2, now);
+          lens.finish(0, 2);
           context.drawImage(canvas, 0, 0, proof.width, proof.height);
           const data = await new Promise<Blob | null>((resolve) =>
             proof.toBlob(resolve, 'image/jpeg', 0.98),
@@ -156,9 +173,31 @@ async function boot() {
         frame();
       }
     };
+  if (inReview) {
+    // measure('09:00', 2560, 1440) from the console. See measure.ts.
+    const { frameCost } = await import('./measure');
+    const measure = async (time: string, w = 2560, h = 1440, frames = 60, part = 'all') => {
+      capturing = true;
+      try {
+        const now = new Date();
+        const draw = () => {
+          if (part !== 'print') render(parseTime(time)!, w, h, now);
+          lens.finish(0, 1);
+        };
+        if (part === 'print') render(parseTime(time)!, w, h, now);
+        return await frameCost(renderer, draw, frames);
+      } finally {
+        capturing = false;
+        frame();
+      }
+    };
+    Object.assign(window, { measure, study: { renderer, scene, camera, lens, frame } });
+  }
   document.addEventListener('visibilitychange', frame);
+  still.addEventListener('change', frame);
   window.addEventListener('resize', frame);
   frame();
+  requestAnimationFrame(idle);
   message.hidden = true;
 }
 boot().catch((e) => {

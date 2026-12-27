@@ -38,7 +38,7 @@ export default defineConfig({
             res.writeHead(400).end();
             return;
           }
-          const out = join(process.cwd(), 'renders', 'step-04');
+          const out = join(process.cwd(), 'renders', 'step-05');
           await mkdir(out, { recursive: true });
           await writeFile(join(out, name + '.jpg'), file);
           res.writeHead(201).end();

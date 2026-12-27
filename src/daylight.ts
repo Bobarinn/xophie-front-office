@@ -1,6 +1,4 @@
 import * as T from 'three/webgpu';
-import { smooth } from './sun';
-import { counter, room } from './architecture';
 
 // A small part of an exterior tree lies beyond the edge of the view. Its
 // branches and individual leaves interrupt rays *before* they hit the slats.
@@ -67,62 +65,4 @@ export function exteriorShade(scene: T.Scene) {
   tree.castShadow = true;
   tree.name = 'Street canopy beyond the south window';
   scene.add(tree);
-}
-
-// Integrate the sunlit part of the horizontal surfaces in metres. Two broad
-// area emitters approximate the diffuse light they return to the walls.
-// Filtering the aperture keeps moving boundaries smooth between grid samples.
-export function daylightReturn(scene: T.Scene) {
-  const surface = (w: number, d: number, y: number) => {
-    const light = new T.RectAreaLight(0xffffff, 1, w, d);
-    light.position.y = y;
-    light.rotation.x = Math.PI / 2;
-    scene.add(light);
-    return light;
-  };
-  const desk = surface(1.86, 0.58, counter.height + 0.003);
-  const floor = surface(3, 2.7, 0.006);
-  return (ray: T.Vector3, sun: T.Color, strength: number) => {
-    const pitch = ray.y / Math.max(0.01, ray.x);
-    const open = Math.max(0, 1 - (0.052 * (pitch + 0.17) + 0.0024) / 0.059);
-    for (const light of [desk, floor]) {
-      const top = light === desk;
-      const width = top ? counter.width : room.width;
-      const depth = top ? counter.depth : room.depth;
-      let flux = 0,
-        u = 0,
-        v = 0;
-      const nx = 32,
-        nz = top ? 8 : 28;
-      for (let i = 0; i < nx; i++)
-        for (let j = 0; j < nz; j++) {
-          const x = width * ((i + 0.5) / nx - 0.5) + (top ? counter.x : 0);
-          const z = depth * ((j + 0.5) / nz - 0.5) + (top ? counter.z : 0);
-          const t = (2.62 - x) / Math.max(0.01, ray.x);
-          const winZ = z + t * ray.z,
-            winY = light.position.y + t * ray.y;
-          const weight =
-            smooth(winY, 0.42, 0.64) *
-            (1 - smooth(winY, 2.36, 2.58)) *
-            (1 - smooth(Math.abs(winZ - 0.1), 1.5, 1.76));
-          if (!top) {
-            const step = counter.height / Math.max(0.01, ray.y);
-            if (Math.abs(x - counter.x) < 1.08 && Math.abs(z - counter.z) < 0.35) continue;
-            if (
-              Math.abs(x + step * ray.x - counter.x) < 1.12 &&
-              Math.abs(z + step * ray.z - counter.z) < 0.36
-            )
-              continue;
-          }
-          flux += weight;
-          u += x * weight;
-          v += z * weight;
-        }
-      light.position.x = u / Math.max(flux, 0.01);
-      light.position.z = v / Math.max(flux, 0.01);
-      light.color.copy(sun).multiply(new T.Color(top ? 0xffebd2 : 0xf7dfbe));
-      light.intensity =
-        ((strength * open * Math.max(ray.y, 0) * flux) / (nx * nz)) * (top ? 0.235 : 0.24);
-    }
-  };
 }

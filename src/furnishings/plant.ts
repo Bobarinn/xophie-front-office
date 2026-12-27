@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu';
-import {float,texture,vec3} from 'three/tsl';
+import {float,mix,normalWorld,texture,uv,vec2,vec3} from 'three/tsl';
 import {planter} from './layout.ts';
 import {V,PI,tau,sin,cos,abs,pow,seeded,finish,patch,type Parts,type Mat,type Point} from './craft.ts';
 
@@ -39,6 +39,12 @@ function waxyLeaf(){
  leaf.thicknessAmbientNode=float(.12);
  leaf.thicknessAttenuationNode=float(.18);
  leaf.name='Strelitzia blades';
+ // Dust settles on faces that look up and dulls the wax in uneven patches.
+ const patchy=texture(map,uv().mul(vec2(2.3,.41)).add(vec2(.37,.12))).g.mul(1.9).clamp(0,1);
+ const settled=normalWorld.y.clamp(0,1).pow(1.4).mul(patchy.mul(.6).add(.4));
+ leaf.colorNode=mix(texture(map).rgb,vec3(.42,.41,.35),settled.mul(.17));
+ leaf.roughnessNode=float(.33).add(patchy.mul(.17)).add(settled.mul(.22));
+ leaf.clearcoatRoughnessNode=float(.24).add(patchy.mul(.2)).add(settled.mul(.3));
  return leaf;
 }
 

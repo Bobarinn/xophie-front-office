@@ -1,31 +1,28 @@
 import * as T from 'three/webgpu';
 import { deskReflections } from './materials';
 import type { Surfaces } from './surfaces';
-import { RectAreaLightTexturesLib } from 'three/addons/lights/RectAreaLightTexturesLib.js';
+import type { Lamp } from './bounce';
 import { architecture, lampCentre } from './architecture';
 import { incidentDirection, smooth, type Sun } from './sun';
-import { exteriorShade, daylightReturn } from './daylight';
+import { exteriorShade } from './daylight';
+import { RoomLight, downlight } from './irradiance';
 import { windowSky } from './sky';
 import { daylightShadow } from './penumbra';
+import type { Look } from './lens';
+
+const rgbAxis = (v: T.Vector3) => [v.x, v.y, v.z] as const;
 
 export function lightStudy(scene: T.Scene, renderer: T.WebGPURenderer, surfaces: Surfaces) {
   const { brightness: emission, ivory, linen, privacy } = architecture(scene, surfaces);
   const sky = windowSky(scene);
   const key = new T.DirectionalLight();
   const orient = daylightShadow(key);
-  const ambient = new T.HemisphereLight();
-  T.RectAreaLightNode.setLTC(RectAreaLightTexturesLib.init());
   exteriorShade(scene);
-  const reflect = daylightReturn(scene);
-  const windowFill = new T.RectAreaLight(0xffffff, 1, 3.29, 1.98);
-  windowFill.position.set(2.79, 1.53, 0.1);
-  windowFill.lookAt(0, 1.53, 0.1);
-  const fill = new T.PointLight(0xffdeb8, 1, 6, 1.8);
-  fill.position.set(-0.75, 1.7, 2.35);
+  const room = new RoomLight();
 
-  const opal = new T.PointLight(0xffb269, 1, 4.2, 2);
+  const opal = new T.PointLight(0xffc08a, 1, 4.2, 2);
   opal.position.copy(lampCentre);
-  const pool = new T.SpotLight(0xffc177, 1, 2.55, 1.43, 0.61, 2);
+  const pool = new T.SpotLight(0xffc793, 1, 2.55, 1.43, 0.61, 2);
   pool.position.copy(lampCentre);
   pool.target.position.copy(lampCentre).setY(0);
   pool.castShadow = true;
@@ -34,31 +31,25 @@ export function lightStudy(scene: T.Scene, renderer: T.WebGPURenderer, surfaces:
   pool.shadow.radius = 7;
   pool.shadow.normalBias = 0.001;
   pool.shadow.bias = -0.00018;
-  // Ceiling wash from daylight reflected by the polished, horizontal top.
-  const ceiling = new T.SpotLight(0xffffff, 1, 5.8, 1.32, 0.99, 1.64);
-  ceiling.position.set(-0.31, 1.18, 0.29);
-  scene.add(ceiling, ceiling.target);
-  const corridor = new T.SpotLight(0xffdbab, 1, 4.2, 1.41, 0.86, 1.75);
-  corridor.position.set(-0.89, 2.61, -4.55);
-  corridor.target.position.set(-0.87, 0.35, -5.1);
-  const wash = new T.SpotLight(0xffd5a1, 1, 4.4, 1.22, 0.95, 2);
-  wash.position.set(1.05, 2.72, -1.26);
-  wash.target.position.set(1.05, 1.2, -2.15);
+  // Two recessed fittings: one in the staff passage, one washing the back wall.
+  const washAt = new T.Vector3(1.05, 2.72, -1.26),
+    washTo = new T.Vector3(1.05, 1.2, -2.15);
+  const corridor = downlight(new T.Vector3(-0.89, 2.61, -4.55), new T.Vector3(-0.87, 0.35, -5.1), 1.41, 0.86, 4.2);
+  const wash = downlight(washAt, washTo, 1.22, 0.95, 4.4);
+  room.fittings.push(corridor, wash);
+  // A lamp that looks white by day looks green beside the globe after dark.
+  const fitting = new T.Color(),
+    fittingByDay = new T.Color(0xffdcb6),
+    fittingAtNight = new T.Color(0xffceaa);
   scene.add(
     key,
     key.target,
-    ambient,
-    windowFill,
-    fill,
+    room,
     opal,
     pool,
     pool.target,
-    corridor,
-    corridor.target,
-    wash,
-    wash.target,
   );
-  const probe = deskReflections(scene, renderer, lampCentre, emission, key, fill);
+  const probe = deskReflections(scene, renderer, lampCentre, emission, key);
   const street = new T.Vector3(1, 0.373, 0.359).normalize();
   // The counter and opal are stationary during this study. Refresh their
   // shadow maps only when the light actually changes direction.
@@ -66,7 +57,18 @@ export function lightStudy(scene: T.Scene, renderer: T.WebGPURenderer, surfaces:
   pool.shadow.needsUpdate = true;
   key.shadow.autoUpdate = false;
   const lastDirection = new T.Vector3();
-  return (s: Sun, exact: boolean) => {
+  const rgb = (c: T.Color, k = 1) => [c.r * k, c.g * k, c.b * k] as const;
+  const glow = (light: T.PointLight | T.SpotLight, strength: number): Lamp => {
+    const at = light.position.toArray();
+    const lamp = { at, reach: light.distance, colour: rgb(light.color, strength) };
+    if (!(light instanceof T.SpotLight)) return lamp;
+    const aim = light.target.position.clone().sub(light.position).normalize().toArray();
+    const cos = [Math.cos(light.angle), Math.cos(light.angle * (1 - light.penumbra))] as const;
+    return { ...lamp, aim, cos };
+  };
+  room.setLamp([glow(opal, 0.47), glow(pool, 0.46)]);
+  const solved = { el: 999, west: 999, exact: false };
+  const setLight = (s: Sun, exact: boolean, look: Look) => {
     sky(s);
     const el = s.elevation,
       evening = smooth(s.west, -0.38, 0.38);
@@ -79,11 +81,7 @@ export function lightStudy(scene: T.Scene, renderer: T.WebGPURenderer, surfaces:
     const streetlit = 1 - smooth(el, -21, -1);
     const direct = sunlit * (6.1 + high * 2.2 + warm * 1.35);
     const ray = new T.Vector3(...incidentDirection(s, exact)).normalize();
-    const solarColor = new T.Color(0xfff4e1).lerp(new T.Color(0xffa247), warm * (0.46 + 0.54 * evening));
-    reflect(ray, solarColor, direct);
-    ceiling.color.copy(solarColor).multiply(new T.Color(0xffedcd));
-    ceiling.target.position.set(-0.62, 2.74, -0.15 - 0.98 * ray.z);
-    ceiling.intensity = direct * 0.325 * smooth(ray.x, 0.1, 0.62) * (1 - smooth(ray.y, 0.67, 0.88));
+    const solarColor = new T.Color(0xfff4e1).lerp(new T.Color(0xffbf87), warm * (0.55 + 0.45 * evening));
 
     // The distant street fixture uses the shadow map while the sun is down.
     // There is a dark interval between the two sources, with sky light throughout.
@@ -95,39 +93,71 @@ export function lightStudy(scene: T.Scene, renderer: T.WebGPURenderer, surfaces:
     orient(direction, direct > 0 ? 0.00465 + 0.00035 * warm : 0.0088);
     key.color.copy(direct > 0 ? solarColor : new T.Color(0x7faef2));
     key.intensity = direct + 0.46 * streetlit;
-    renderer.toneMappingExposure = 1.23 - 0.225 * day - 0.048 * high;
-    const skyTint = new T.Color(0x559ef5)
-      .lerp(new T.Color(0xa7ccff), dawn)
-      .lerp(new T.Color(0xbfdfff), day);
+    // Expose and balance as a photographer would at each hour. Dawn and dusk
+    // stay a little under and cool, so lamplight and low sun read as warm.
+    const morning = warm * day * (1 - evening),
+      late = warm * day * evening,
+      night = 1 - day;
+    const dusk = blue * night;
+    const clean = day * (1 - warm);
+    look.exposure.value =
+      1.76 + 0.6 * high * day + 0.3 * clean - 0.4 * morning - 0.02 * late - 0.08 * dusk - 0.34 * night * (1 - blue);
+    look.balance.value.set(
+      1 - 0.15 * morning - 0.05 * late - 0.13 * dusk - 0.07 * night - 0.025 * clean,
+      1,
+      1 + 0.27 * morning + 0.13 * late + 0.2 * dusk + 0.16 * night + 0.13 * clean,
+    );
+    look.contrast.value = 1.26 - 0.05 * high;
+    look.saturation.value = 1.05;
+    // Beams show best in low sun against a shaded wall. At dawn the sun almost
+    // follows the glass, and the same haze would veil the plant.
+    look.haze.value = 0.018 + 0.013 * late - 0.012 * morning;
+    const skyTint = new T.Color(0x6f9eee)
+      .lerp(new T.Color(0xb4cbfc), dawn)
+      .lerp(new T.Color(0xe8ecff), day);
     const skylight = 0.139 + 0.445 * blue + 0.017 * dawn + day * (0.25 + 0.785 * high);
-    // Upward faces indoors look at a pale ceiling and lime walls, with only a
-    // slice of sky. Without this the concrete takes on the full blue of the sky.
-    ambient.color.copy(skyTint).lerp(new T.Color(0xf6e6d2), 0.2 + 0.2 * dawn + 0.24 * day);
-    ambient.groundColor
-      .set(0x879dcc)
-      .lerp(new T.Color(0xf3c7a2), dawn)
-      .lerp(solarColor, day * 0.6);
-    ambient.intensity = skylight * (0.42 + 0.085 * high);
-    windowFill.color
-      .copy(skyTint)
-      .lerp(new T.Color(0xfff6ea), 0.12 * dawn + 0.3 * day)
-      .lerp(new T.Color(0xffd497), day * warm * evening * 0.73);
-    windowFill.intensity = skylight * 1.76;
-    fill.color
-      .set(0x7097d9)
-      .lerp(new T.Color(0xffdfbb), dawn)
-      .lerp(solarColor, day * 0.55);
-    fill.intensity = skylight * 0.82 + 0.13 * (1 - dawn);
     // Diffuse light transmitted through the slat edges as the sky brightens.
     linen.emissive.copy(skyTint).multiplyScalar(0.015 * skylight + 0.002 * direct);
     const lamp = 0.91 * (1 - smooth(el, -11, 15)) + 0.155 * (1 - smooth(el, 14, 35));
     opal.intensity = 0.47 * lamp;
     pool.intensity = 0.46 * lamp;
     emission.value = lamp * 1.52;
-    corridor.intensity = 2.25 + 0.56 * day;
-    wash.intensity = 0.135 + 0.205 * lamp;
+    fitting.lerpColors(fittingAtNight, fittingByDay, day);
+    const passage = 2.25 + 0.56 * day,
+      spill = 0.135 + 0.205 * lamp;
+    corridor.colour.value.copy(fitting).multiplyScalar(passage);
+    wash.colour.value.copy(fitting).multiplyScalar(spill);
+    room.hall.value.copy(fitting).multiplyScalar(0.21 * passage);
+    // A quarter of a degree is about a minute of real time.
+    if (Math.hypot(el - solved.el, (s.west - solved.west) * 57) > 0.25 || exact !== solved.exact) {
+      Object.assign(solved, { el, west: s.west, exact });
+      const source = key.color.clone().multiplyScalar(key.intensity);
+      const sky = skyTint.clone().multiplyScalar(skylight * (1.9 + 4.6 * dusk));
+      const ground = new T.Color(0x8d8f7a)
+        .lerp(new T.Color(0xc59a63), day * warm * evening)
+        .multiply(skyTint)
+        .multiplyScalar(skylight * 0.9)
+        .add(solarColor.clone().multiplyScalar(direct * 0.055));
+      room.update({
+        beam: { towards: rgbAxis(direction), colour: rgb(source), spread: 0.01 },
+        sky: rgb(sky),
+        ground: rgb(ground),
+        passage: rgb(fitting, 0.11 * passage),
+        lamps: [
+          {
+            at: washAt.toArray(),
+            aim: washTo.clone().sub(washAt).normalize().toArray(),
+            cos: [Math.cos(1.22), Math.cos(1.22 * 0.05)],
+            reach: 4.4,
+            colour: rgb(fitting, spill),
+          },
+        ],
+      });
+    }
+    room.level(lamp * (1 - 0.45 * dusk));
     ivory.emissiveIntensity = 0.22 + 0.75 * lamp;
     privacy.emissiveIntensity = 0.3 + 0.68 * day;
     probe(new T.Vector3(s.south, s.up, s.west), exact);
   };
+  return { key, setLight };
 }

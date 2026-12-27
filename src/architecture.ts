@@ -64,7 +64,6 @@ function contact(x: number, y: number, z: number, nx: number, ny: number, nz: nu
   a *= 1 - 0.28 * hall * near(y, 0.27) * floor;
   if (z < -5.5 && Math.abs(x - axis) < 0.45) a *= 1.28 - 0.18 * near(y, 0.1);
   if (z < -1.51 && nx > 0.85 && x < -1.45) a *= 1 - 0.41 * near(y, 0.14);
-  a *= 0.58 + 0.42 * clamp((x + 2.5) / 4.5, 0, 1);
   if (nx > 0.8 && x < -1.5) a *= 1 - 0.28 * near(z + 2, 0.2);
   if (nz > 0.9 && z < -1.98 && z >= -2.001 && x < -1.4) a *= 1 - 0.5 * near(x + 1.53, 0.056);
   if (nz > 0.9 && z < -5.5) a *= 1 - 0.44 * near(Math.abs(x - axis) - 0.46, 0.09);
@@ -72,8 +71,6 @@ function contact(x: number, y: number, z: number, nx: number, ny: number, nz: nu
     a *= 1 - 0.41 * near(y - 0.98, 0.048) - 0.29 * near(y - 0.1, 0.085);
   }
   if (z >= -2.001) {
-    // Floor, returns and reveals are darker where they see less of the window.
-
     if (nz > 0.8 && z < -1.98) {
       a *= 1 - 0.33 * near(y - 2.77, 0.08) - 0.13 * near(y - 2.77, 0.4);
       a *= 1 - 0.37 * near(y - 0.092, 0.06);
@@ -367,7 +364,7 @@ export function architecture(scene: T.Scene, surfaces: Surfaces) {
   box(plaster, [0.22, 0.42, 3.36], [2.61, 0.21, 0.1]);
   box(plaster, [0.22, 0.25, 3.36], [2.61, 2.675, 0.1]);
   box(stone, [0.29, 0.037, 3.4], [2.55, 0.437, 0.1], 0.004);
-  for (const z of [-1.56, -0.45, 0.65, 1.76]) box(bronze, [0.088, 2.1, 0.045], [2.63, 1.498, z], 0.003);
+  for (const z of [-1.56, -0.45, 0.65, 1.76]) box(bronze, [0.088, 2.07, 0.045], [2.63, 1.483, z], 0.003);
   for (const y of [0.488, 2.51]) box(bronze, [0.09, 0.06, 3.36], [2.63, y, 0.1], 0.003);
   const slat = new T.Shape();
   slat.moveTo(-0.026, -0.0012);
@@ -382,8 +379,9 @@ export function architecture(scene: T.Scene, surfaces: Surfaces) {
     bevelEnabled: false,
   });
   blade.translate(0, 0, -0.5535);
+  // One valance hides the three head rails and the gaps between them.
+  box(ash, [0.079, 0.059, 3.33], [2.508, 2.48, 0.1], 0.002);
   for (const z of [-1.01, 0.1, 1.21]) {
-    box(ash, [0.079, 0.059, 1.108], [2.508, 2.48, z], 0.002);
     for (let j = 0; j < 33; j++) {
       // The three blinds hang edge to edge and are drawn to the same angle, so
       // each slat lines up with its neighbour and only wanders a fraction.
