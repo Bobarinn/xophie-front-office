@@ -1,8 +1,8 @@
 # Xophie front office
 
-Step 3 studies the materials in the standalone room. The site and application remain separate. There is no call interaction yet.
+Step 4 adds the desk phone, a large plant and two waiting chairs to the standalone room. The site and application remain separate. There is no call interaction yet.
 
-[Motion reference for the public site](MOTION.md) · [Room study](renders/step-01/README.md) · [Sunlight study](renders/step-02/README.md) · [Materials](renders/step-03/README.md) · [Compare finishes](renders/step-03/compare.html)
+[Motion reference for the public site](MOTION.md) · [Room study](renders/step-01/README.md) · [Sunlight study](renders/step-02/README.md) · [Materials](renders/step-03/README.md) · [Phone, plant and chairs](renders/step-04/README.md) · [Compare Steps 3 and 4](renders/step-04/compare.html)
 
 ## Preview
 
@@ -27,13 +27,17 @@ The texture workers synthesize seeded, repeatable maps for oak, quartzite, lime 
 
 A half-float cube camera captures the room from inside the globe as the sun moves. Mirrored cameras provide reflections for the floor, worktop and glazing. Secondary views use diffuse copies to avoid recursive reflections. The lamp and bell contact shading assumes the current positions and footprints. Texture synthesis runs on load and can take a few seconds on a cold start.
 
+## Furnishings
+
+`src/furnishings/` builds the phone, plant and chairs from code, with positions in `layout.ts`. The upholstery is a generated plain weave with pale and dark fibres. The phone resin reflects the same room probe as the brass and receives an approximate bounce of lamplight from the stone. Its contact shading, like that of the chairs, follows the positions in the layout.
+
 ## Review
 
 After each numbered step, render and inspect **all six** local times in order. Keep the same camera, aspect ratio, date and latitude across the set. Record the date and latitude once solar positioning is in use. Identify what still looks computer-generated, fix the most distracting issues within that step, then capture and check the revised set. Show all six frames with the remaining critique and stop until the next step is requested.
 
-The interaction ideas in the motion reference are saved for later. The Step 2 and Step 3 comparison uses March 20, 2026 at 32° N, 78.5° W and UTC−5. The live view uses the current day.
+The interaction ideas in the motion reference are saved for later. The step comparisons use March 20, 2026 at 32° N, 78.5° W and UTC−5. The live view uses the current day.
 
-Start the development server with `XOPHIE_REVIEW=1 npm run dev` and open [the frame controls](http://127.0.0.1:5193/?review=1). “Render six studies” replaces the six 1920 × 1200 JPEGs in `renders/step-03/` with frames downsampled from 3840 × 2400. [Compare both steps](http://127.0.0.1:5193/renders/step-03/compare.html) at the same time and framing. The export route is local to the development server and disabled by default.
+Start the development server with `XOPHIE_REVIEW=1 npm run dev` and open [the frame controls](http://127.0.0.1:5193/?review=1). “Render six studies” replaces the six 1920 × 1200 JPEGs in `renders/step-04/` with frames downsampled from 3840 × 2400. [Compare Steps 3 and 4](http://127.0.0.1:5193/renders/step-04/compare.html) at the same time and framing. The export route is local to the development server and disabled by default.
 
 Run `npm test` for solar, clock and procedural texture checks and `npm run build` to type-check and build.
 

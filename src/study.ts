@@ -100,13 +100,18 @@ export function lightStudy(scene: T.Scene, renderer: T.WebGPURenderer, surfaces:
       .lerp(new T.Color(0xa7ccff), dawn)
       .lerp(new T.Color(0xbfdfff), day);
     const skylight = 0.139 + 0.445 * blue + 0.017 * dawn + day * (0.25 + 0.785 * high);
-    ambient.color.copy(skyTint);
+    // Upward faces indoors look at a pale ceiling and lime walls, with only a
+    // slice of sky. Without this the concrete takes on the full blue of the sky.
+    ambient.color.copy(skyTint).lerp(new T.Color(0xf6e6d2), 0.2 + 0.2 * dawn + 0.24 * day);
     ambient.groundColor
       .set(0x879dcc)
       .lerp(new T.Color(0xf3c7a2), dawn)
       .lerp(solarColor, day * 0.6);
     ambient.intensity = skylight * (0.42 + 0.085 * high);
-    windowFill.color.copy(skyTint).lerp(new T.Color(0xffd497), day * warm * evening * 0.73);
+    windowFill.color
+      .copy(skyTint)
+      .lerp(new T.Color(0xfff6ea), 0.12 * dawn + 0.3 * day)
+      .lerp(new T.Color(0xffd497), day * warm * evening * 0.73);
     windowFill.intensity = skylight * 1.76;
     fill.color
       .set(0x7097d9)

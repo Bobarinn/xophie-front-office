@@ -100,12 +100,14 @@ function opalGlass() {
   // A longer path toward the silhouette warms and dims the edge. A lower
   // source makes a broad hot spot in the lower half above the metal collar.
   const facing = normalWorld.dot(cameraPosition.sub(positionWorld).normalize()).clamp(0.001, 1);
-  const rim = float(0.32).div(facing.add(0.135)).negate().exp();
-  const source = normalWorld.y.mul(0.59).add(1.19).pow(-1.47);
+  const rim = float(0.42).div(facing.add(0.12)).negate().exp();
+  const source = normalWorld.y.mul(0.5).add(1.16).pow(-1.62);
   const socket = smoothstep(-0.95, -0.64, normalWorld.y).mul(0.67).add(0.33);
   const light = brightness.mul(source).mul(socket).mul(rim);
   const tint = vec3(1, 0.7, 0.39).mul(vec3(1, rim.mul(0.47).add(0.53), rim.mul(0.73).add(0.27)));
-  material.emissiveNode = tint.mul(light).mul(1.15);
+  // Keep the brightest part of the shell just under the shoulder of the tone
+  // curve. It holds its form at night and leaves room for the voice to lift it.
+  material.emissiveNode = tint.mul(light).mul(0.86);
   material.shadowSide = T.FrontSide;
   return { material, brightness };
 }
@@ -425,15 +427,25 @@ export function deskReflections(
     if(m.name==='Telephone resin'){
       const eye=cameraPosition.sub(positionWorld).normalize();
       const ray=reflect(eye.negate(),normalWorld);
-      const room=cubeTexture(target.texture,ray).level(float(3.23)).rgb;
+      // Straight down, the probe sees the bright pool under the lamp. A metre
+      // away the stone is much dimmer, so fade that part of the reflection.
+      const down=smoothstep(.02,.4,ray.y.negate()).mul(level.clamp(0,1)).mul(.93).oneMinus();
+      const room=cubeTexture(target.texture,ray).level(float(3.23)).rgb.mul(down);
       const glancing=normalWorld.dot(eye).clamp(0,1).oneMinus().pow(5);
       // The reflection camera sits inside the opal. Integrate its visible
       // area separately, including the soft tail of the moulded resin.
       const lampRay=vec3(lamp).sub(positionWorld).normalize();
       const incidence=lampRay.dot(ray).clamp(0,1);
       const highlight=incidence.pow(74).mul(.54).add(incidence.pow(10).mul(.12));
-      const glow=vec3(1,.69,.4).mul(level).mul(highlight);
-      m.emissiveNode=room.add(glow).mul(glancing.mul(.48).add(.061));
+      // The slab hides the lamp from faces that turn down toward it.
+      const clear=smoothstep(-.25,.2,normalWorld.y).mul(smoothstep(1.052,1.066,positionWorld.y));
+      const glow=vec3(1,.69,.4).mul(level).mul(highlight).mul(clear);
+      // Lamplight returned by the pale stone fills the shaded side of the case.
+      const facingStone=normalWorld.y.mul(-.5).add(.5);
+      const nearStone=positionWorld.y.sub(1.03).mul(-5.2).exp();
+      const bounce=vec3(1,.74,.5).mul(level).mul(facingStone).mul(nearStone.mul(.6).add(.4))
+        .mul(normalWorld.x.mul(.4).add(.6)).mul(.2);
+      m.emissiveNode=room.add(glow).mul(glancing.mul(.48).add(.061)).add(bounce.mul(vec3(m.color.r,m.color.g,m.color.b)));
     }
     if (m.name === 'brass') {
       m.lightsNode = lights([key]);

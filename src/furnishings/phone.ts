@@ -35,17 +35,17 @@ function curlyLead(parts:Parts,rubber:Mat){
     V(-.175,.007,.002),V(-.153,.007,.066),V(-.12,.007,.075),
     V(-.11,.011,.039),V(-.106,.017,.025)
  ]);
- const turns=45,n=turns*12;
+ const turns=58,n=turns*12;
  const frames=spine.computeFrenetFrames(n,false);
  const wire=Array.from({length:n+1},(_,i)=>{
    const t=i/n;
    const a=tau*turns*t;
-   const r=.0055*Math.min(1,i/9,(n-i)/9);
+   const r=.0044*Math.min(1,i/9,(n-i)/9);
    const centre=spine.getPointAt(t);
-   centre.y=Math.max(.00731,centre.y);
+   centre.y=Math.max(.0064,centre.y);
    return centre.addScaledVector(frames.normals[i],r*cos(a)).addScaledVector(frames.binormals[i],r*sin(a));
  });
- parts.wire(rubber,wire,.00153,n,7);
+ parts.wire(rubber,wire,.00158,n,7);
  parts.wire(rubber,[V(-.112,.102,-.069),V(-.124,.101,-.077),wire[0]],.00225,9);
  parts.wire(rubber,[wire[n],V(-.103,.018,.021),V(-.09,.018,.02)],.00225,8);
  parts.box(rubber,V(.013,.009,.009),V(-.097,.018,.02),.001);
@@ -53,10 +53,10 @@ function curlyLead(parts:Parts,rubber:Mat){
 
 export function telephone(parts:Parts,height:number){
  parts.frame(phone,height);
- const body=finish('Telephone resin',0x424341,.237);
- const dark=finish('Cradle and vents',0x151616,.57);
+ const body=finish('Telephone resin',0x67645d,.34);
+ const dark=finish('Cradle and vents',0x24231f,.62);
  const keys=finish('Ivory key caps',0xdad3c6,.36);
- const cord=finish('Curled cord',0x282826,.44);
+ const cord=finish('Curled cord',0x4b4943,.52);
  // Sloped upper shell on a separate rubber foot, with an open cradle behind
  // the keypad. The joint between mouldings is recessed all around the case.
  const shell=(mat:Mat,rings:number[][])=>{

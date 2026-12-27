@@ -1,28 +1,41 @@
 import * as T from 'three/webgpu';
+import { texture } from 'three/tsl';
 import { chairs,chairFeet } from './layout.ts';
 import { V,PI,tau,abs,sin,cos,rounded,seeded,finish,patch,type Parts,type Mat,type Point } from './craft.ts';
 
-// Irregular two-ply upholstery. Ring coordinates on the pads follow the
-// seams. The differing pitch of warp and weft catches grazing light.
+// Heathered wool in a plain weave. Each yarn is spun from pale and dark
+// fibres, so the cloth has no single flat colour. Broad, faint variation in
+// the nap keeps the cushions from shading like moulded plastic.
 function textile(){
- const random=seeded(55193), w=256;
- const yarn=Float32Array.from({length:128},()=>random()-.5);
+ const random=seeded(55193), w=512, yarns=w/4;
+ const spin=()=>Float32Array.from({length:yarns*2},()=>random()-.5);
+ const weight=spin(),heather=spin();
+ // Slubs run a short way along one yarn, alternately in warp and weft.
+ const slub=Float32Array.from({length:yarns*2*32},()=>Math.max(0,random()-.86)*5);
+ const nap=(x:number,y:number)=>sin(tau*x+1.7*sin(tau*y))*.5+sin(tau*(2*y-x)+2.1*cos(tau*x))*.32+sin(tau*(3*x+2*y))*.18;
  const data=new Uint8Array(w*w*4);
  for(let j=0;j<w;j++)for(let i=0;i<w;i++){
    const row=j>>2,col=i>>2;
    const weft=(row+col)%2===0;
+   const id=weft?col:yarns+row;
+   const along=weft?j:i;
    const ridge=cos((weft?i:j)*PI/2-.8);
-   const light=211+ridge*13+27*yarn[weft?col:64+row]+(random()-.5)*47;
-   const id=(j*w+i)*4;
-   data[id]=data[id+1]=data[id+2]=Math.min(255,light);
-   data[id+3]=255;
+   const fibre=random()-.5;
+   const light=.79+ridge*.052+weight[id]*.13+fibre*.21+nap(i/w,j/w)*.035+slub[id*32+(along>>4)]*.09;
+   // Pale oat fibres are warmer than the dyed wool they are carded with.
+   const oat=T.MathUtils.clamp(heather[id]*.34+fibre*.46,-.3,.34);
+   const k=(j*w+i)*4;
+   data[k]=T.MathUtils.clamp(255*(light+oat*.21),0,255);
+   data[k+1]=T.MathUtils.clamp(255*(light+oat*.13),0,255);
+   data[k+2]=T.MathUtils.clamp(255*(light+oat*.05),0,255);
+   data[k+3]=255;
  }
  const t=new T.DataTexture(data,w,w);
  t.wrapS=t.wrapT=T.RepeatWrapping;
  t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;
- t.anisotropy=4;t.needsUpdate=true;
- const fabric=new T.MeshPhysicalNodeMaterial({color:0x90a08a,roughness:.81,vertexColors:true,
-   map:t,bumpMap:t,bumpScale:.11,sheen:.36,sheenColor:0xb1bda8,sheenRoughness:.75});
+ t.anisotropy=8;t.needsUpdate=true;
+ const fabric=new T.MeshPhysicalNodeMaterial({color:0x8f9680,roughness:.96,vertexColors:true,
+   map:t,bumpMap:t,bumpScale:.24,sheen:.3,sheenColor:0xcfcbb4,sheenRoughness:.68});
  fabric.name='Sage upholstery';
  fabric.shadowSide=T.DoubleSide;
  return fabric;
@@ -44,13 +57,14 @@ function pads(parts:Parts,fabric:Mat,thread:Mat,phase:number){
   const seat=(u:number,j:number)=>{
     const [r,y]=course[j],a=u*tau;
     const x=rounded(sin(a),.54),z=rounded(cos(a),.54);
-    const tension=(.0009*sin(17*a+phase)+.00035*sin(57*a))*(r**8);
-    return V(x*r*(.248+.009*z),y+.012*r*z*T.MathUtils.smoothstep(y,.37,.464)+tension,.013+z*r*.234);
+    const tension=(.0013*sin(17*a+phase+1.4*sin(3*a))+.0009*sin(29*a-2.3*phase)+.0004*sin(57*a))*(r**7);
+    const worn=T.MathUtils.smoothstep(y,.44,.466)*.0065*Math.exp(-(((x*r)/.6)**2+((z*r+.18)/.52)**2)*1.9)*(1+.18*sin(5*a+phase)*r);
+    return V(x*r*(.248+.009*z),y+.012*r*z*T.MathUtils.smoothstep(y,.37,.464)+tension-worn,.013+z*r*.234);
   };
   parts.add(fabric,patch(88,course.length-1,(u,v,i,j)=>{
     const p=seat(u,j);
     const soft=1-.54*Math.exp(-((p.z+.20)**2)/.014)-.24*Math.pow(abs(p.x)/.259,5);
-    return {p,s:(p.x+.47*p.y)*6+phase,t:(p.z+.95*p.y)*6,
+    return {p,s:(p.x+.47*p.y)*3+phase,t:(p.z+.95*p.y)*3,
       shade:soft*(j<6?.65:j===11?.78:1)};
   },true));
   piping(parts,thread,u=>seat(u,11),.92);
@@ -68,13 +82,13 @@ function pads(parts:Parts,fabric:Mat,thread:Mat,phase:number){
     const x=rounded(sin(a),.57)*r,depth=rounded(cos(a),.57)*r;
     const f=(h-.515)/.349;
     const splay=.236+f*.038;
-    const pinch=.0007*sin(29*a+phase)+.0004*cos(16*a);
+    const pinch=.0011*sin(23*a+phase+1.2*sin(4*a))+.0006*cos(16*a-phase);
     return V(x*splay,h-(.013+.041*f)*x*x+pinch*r,-.19-.077*f+.122*x*x + depth*(.035+.01*sin(f*PI))+.008*sin(PI*f));
   };
   parts.add(fabric,patch(92,edge.length-1,(u,v,i,j)=>{
     const p=back(u,j);
     return {p,shade:(.6+.4*Math.min(v*3,1))*(j===11?.77:1)*(1-.38*Math.exp(-((p.y-.61)**2+(abs(p.x)-.215)**2)/.0036)),
-      s:p.x*6+phase,t:(p.y+.72*p.z)*6};
+      s:p.x*3+phase,t:(p.y+.72*p.z)*3};
   },true));
   piping(parts,thread,u=>back(u,11),.97);
   piping(parts,thread,u=>back(u,4),.87);
@@ -132,11 +146,14 @@ function frame(parts:Parts,wood:Mat,pad:Mat,phase:number){
 }
 export function waitingChairs(parts:Parts,oak:Mat){
  const fabric=textile();
- const thread=finish('Sewn piping',0x7d886c,.87);
+ const thread=finish('Sewn piping',0x79806a,.94);
  const glides=finish('Rubber glides',0x302922,.74);
- const wood=finish('Steam-bent oak',0xd5b190,.38);
+ // The same pale oak as the desk, a shade deeper from handling. The map is
+ // already warm, so keep the tint close to neutral.
+ const wood=finish('Steam-bent oak',0xe6d9c8,.5);
  wood.map=oak.map;wood.normalMap=oak.normalMap;
- wood.normalScale.setScalar(.86);
+ wood.roughnessNode=texture(oak.normalMap!).a.mul(1.08).clamp(.3,.95);
+ wood.normalScale.setScalar(.95);
  for(const [index,placement] of chairs.entries()){
    parts.frame(placement);
    pads(parts,fabric,thread,.592*index);

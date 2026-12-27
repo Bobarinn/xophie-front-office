@@ -376,23 +376,25 @@ export function architecture(scene: T.Scene, surfaces: Surfaces) {
   slat.quadraticCurveTo(0, 0.0004, -0.026, -0.0036);
   slat.closePath();
   const blade = new T.ExtrudeGeometry(slat, {
-    depth: 1.096,
+    depth: 1.107,
     curveSegments: 6,
     steps: 1,
     bevelEnabled: false,
   });
-  blade.translate(0, 0, -0.548);
+  blade.translate(0, 0, -0.5535);
   for (const z of [-1.01, 0.1, 1.21]) {
-    box(ash, [0.079, 0.059, 1.099], [2.508, 2.48, z], 0.004);
+    box(ash, [0.079, 0.059, 1.108], [2.508, 2.48, z], 0.002);
     for (let j = 0; j < 33; j++) {
-      const tilt = -0.166 + 0.007 * Math.sin(7 * z + 11 * j) + 0.011 * Math.sin(z * 4);
+      // The three blinds hang edge to edge and are drawn to the same angle, so
+      // each slat lines up with its neighbour and only wanders a fraction.
+      const tilt = -0.17 + 0.006 * Math.sin(11 * j) + 0.0022 * Math.sin(7 * z + 5 * j);
       add(blade.clone(), linen, [2.501, 2.419 - j * 0.059, z], [0, 0, tilt]);
     }
     for (const dz of [-0.41, 0.41]) {
       box(ash, [0.002, 1.956, 0.009], [2.469, 1.483, z + dz]);
       box(ash, [0.002, 1.956, 0.009], [2.532, 1.483, z + dz]);
     }
-    box(linen, [0.062, 0.018, 1.096], [2.502, 0.513, z], 0.002);
+    box(linen, [0.062, 0.018, 1.106], [2.502, 0.513, z], 0.002);
   }
   blade.dispose();
 
@@ -501,11 +503,9 @@ export function architecture(scene: T.Scene, surfaces: Surfaces) {
     brass,
     [
       [0, 0],
-      [0.089, 0],
-      [0.092, 0.001],
-      [0.092, 0.003],
-      [0.0938, 0.004],
-      [0.094, 0.005],
+      [0.0935, 0],
+      [0.094, 0.0005],
+      [0.094, 0.0015],
       [0.094, 0.012],
       [0.0935, 0.0135],
       [0.092, 0.0148],
