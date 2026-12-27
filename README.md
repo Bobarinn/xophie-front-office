@@ -1,6 +1,6 @@
 # Xophie front office
 
-![A small dental reception at 5:30 PM. Low sun throws the shadows of blinds and a plant across the wall, behind the words “The front desk never closes.”](renders/step-09/1730.jpg)
+![A small dental reception at 5:30 PM. Low sun throws the shadows of blinds and a plant across the wall, behind the words “The front desk never closes.”](renders/step-10/1730.jpg)
 
 Xophie is an AI receptionist for dental offices, and this is its front desk. The room is drawn live in the browser and lit by the visitor's own time of day. Ring the bell and Xophie answers out loud: it asks what is wrong, finds an opening, fills in an appointment card and writes down everything it did.
 
@@ -9,9 +9,9 @@ A portfolio project by Kolade Victor Abobarin. Brightside Dental is not a real p
 <table>
   <tr><th width="33%">Morning</th><th width="33%">Dusk</th><th width="33%">During a call</th></tr>
   <tr>
-    <td><img src="renders/step-09/0900.jpg" alt="The same room in clean morning light"></td>
-    <td><img src="renders/step-09/1930.jpg" alt="The same room at dusk, lit by the desk lamp"></td>
-    <td><img src="renders/step-09/live-1730.jpg" alt="The view from the counter, with captions, an appointment card and a call log"></td>
+    <td><img src="renders/step-10/0900.jpg" alt="The same room in clean morning light"></td>
+    <td><img src="renders/step-10/1930.jpg" alt="The same room at dusk, lit by the desk lamp"></td>
+    <td><img src="renders/step-10/live-1730.jpg" alt="The view from the counter, with captions, an appointment card and a call log"></td>
   </tr>
 </table>
 
@@ -21,7 +21,7 @@ A portfolio project by Kolade Victor Abobarin. Brightside Dental is not a real p
 - **It loads quickly and adapts.** The words and a still picture appear in about 0.1 seconds on an Apple M2, and the room follows after about 1.6. It picks one of three quality levels to suit the machine.
 - **It works without a mouse or a graphics chip.** The bell and call can be used by keyboard and screen reader, and with reduced motion the camera stays still.
 
-The [Step 9 report](renders/step-09/README.md) has all six hours of the day, the measurements and an honest list of what still looks computer-generated.
+The [Step 10 report](renders/step-10/README.md) has all six hours of the day and an honest list of what still looks computer-generated. The [Step 9 report](renders/step-09/README.md) has the measurements.
 
 ## Run it
 
@@ -49,6 +49,7 @@ Each step ended with pictures at the same six hours and a critique.
 7. [The words, the card and the log](renders/step-07/README.md)
 8. Recorded voices were planned here and dropped, because the bell now reaches a live agent.
 9. [Phones, access and speed](renders/step-09/README.md)
+10. [Final polish and the website](renders/step-10/README.md)
 
 [The motion notes](MOTION.md) describe how things on the page should move.
 
@@ -87,6 +88,15 @@ The element needs a height. All options are optional, and without `onRing` the b
 - `pushLogEntry(text)`, stamped with the time shown on the page.
 - `setAppointment({ patient, reason, when, provider, status })`. Only the fields given are changed. An empty string clears one.
 - `destroy()` ends the call and removes everything.
+
+## On the website
+
+The website is a Next.js app in its own repository. With both folders side by side, `npm run site` builds the office and puts it there:
+
+- `public/office/` holds the page, its fonts, still pictures and 3D code. The website loads `office.js` in the browser and calls `openOffice(element, privacyAddress)` from `src/visitor.ts`, which returns a function that closes the office again.
+- `lib/office-ring.ts` is a copy of `server/ring.ts`, served at `/api/ring`.
+
+Run it after any change here, then commit the result there. Set `XOPHIE_SITE` if the website is somewhere else.
 
 ## Live calls
 
@@ -167,7 +177,7 @@ After each numbered step, render and inspect **all six** local times in order. K
 
 The step comparisons use March 20, 2026 at 32° N, 78.5° W and UTC−5. The live view uses the current day.
 
-With the development server running, `node scripts/frames.mjs renders/step-09` photographs the page at all six hours, before a call and at the booking. Add `390x844` for a phone. It needs Chrome and macOS. To switch between the frames, open `/renders/step-09/compare.html` on the same server.
+With the development server running, `node scripts/frames.mjs renders/step-10` photographs the page at all six hours, before a call and at the booking. Add `390x844` for a phone. It needs Chrome and macOS. To switch between the frames, open `/renders/step-10/compare.html` on the same server.
 
 To see the bare room, start the server with `XOPHIE_REVIEW=1 npm run dev` and open the frame controls at `/?review=1`. “Render review frames” saves twelve 1920 × 1200 frames without words to `renders/room/`, downsampled from 3840 × 2400. The export route is local to the development server and disabled by default.
 

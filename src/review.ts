@@ -153,5 +153,6 @@ export async function scrubber(room: Room, watch: Watch, office: FrontOffice, in
     hide() {
       panel.hidden = true;
     },
+    remove: () => panel.remove(),
   };
 }

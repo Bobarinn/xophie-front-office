@@ -167,6 +167,7 @@ export function* architecture(scene: T.Scene, surfaces: Surfaces, tier: Tier) {
     globe,
     bronze,
     shadow,
+    gap,
     linen,
     ivory,
     cove,
@@ -421,7 +422,7 @@ export function* architecture(scene: T.Scene, surfaces: Surfaces, tier: Tier) {
   box(ash, [1.54, 0.045, 0.43], [c.x, 0.72, -0.748], 0.005);
   for (const side of [-1, 1]) box(ash, [0.035, 0.7, 0.43], [c.x + side * 0.75, 0.35, -0.748], 0.002);
   bending = true;
-  add(slab(c.width - 0.056, c.depth - 0.056, 0.016, c.radius - 0.028, 0.002), shadow, [
+  add(slab(c.width - 0.056, c.depth - 0.056, 0.016, c.radius - 0.028, 0.002), gap, [
     c.x,
     c.height - 0.059,
     c.z,

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { RoomConfiguration } from '@livekit/protocol';
 import { neon } from '@neondatabase/serverless';
-import { AccessToken, RoomConfiguration, TrackSource } from 'livekit-server-sdk';
+import { AccessToken, TrackSource } from 'livekit-server-sdk';
 
 // Free minutes, matching front_office.py in xophie-agent. The agent has the
 // last word. Checking here as well means a visitor hears the sample call at

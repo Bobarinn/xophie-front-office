@@ -23,6 +23,7 @@ import {
   screenSize,
 } from 'three/tsl';
 import type { Surface, Surfaces, FinishName } from './surfaces';
+import { counter } from './plan';
 import type { Tier } from './quality';
 
 // Balance the two largest surfaces across separate workers on multicore
@@ -228,6 +229,7 @@ export function finishes(
     new T.MeshStandardNodeMaterial({ color, roughness, metalness, vertexColors: true });
   const bronze = basic(0x56483a, 0.42, 0.28),
     shadow = basic(0x312821),
+    gap = basic(0x71583f, 0.7), // the stained edge under the worktop, always in its shade
     linen = basic(0x968979, 0.7);
   const ivory = basic(0xf6efdf, 0.3),
     cove = basic(0xf0d9bb),
@@ -241,7 +243,11 @@ export function finishes(
     .oneMinus()
     .mul(smoothstep(0.749, 0.825, height.abs()).oneMinus());
   const reeds = across.mul((2 * Math.PI) / 0.01283).sin();
-  const wash = height.mul(1.95).sub(0.71).cos().mul(0.51).add(0.91);
+  // The room behind is brightest near its ceiling, and has a worktop in it.
+  const wash = smoothstep(-0.8, 0.75, height)
+    .mul(0.5)
+    .add(0.32)
+    .mul(smoothstep(-0.36, -0.2, height).mul(0.3).add(0.7));
   privacy.emissiveNode = materialEmissive
     .mul(wash)
     .mul(reeds.mul(0.18).add(1))
@@ -268,6 +274,7 @@ export function finishes(
     globe,
     bronze,
     shadow,
+    gap,
     linen,
     ivory,
     cove,
@@ -479,7 +486,9 @@ export function deskReflections(
       const nearStone=positionWorld.y.sub(1.03).mul(-5.2).exp();
       const bounce=vec3(1,.74,.5).mul(level).mul(facingStone).mul(nearStone.mul(.6).add(.4))
         .mul(normalWorld.x.mul(.4).add(.6)).mul(.2);
-      m.emissiveNode=room.add(glow).mul(glancing.mul(.48).add(.061)).add(bounce.mul(vec3(m.color.r,m.color.g,m.color.b)));
+      // The joint above the rubber foot is recessed, so it reflects nothing.
+      const joint=smoothstep(counter.height+.0185,counter.height+.027,positionWorld.y);
+      m.emissiveNode=room.add(glow).mul(glancing.mul(.48).add(.061)).mul(joint).add(bounce.mul(vec3(m.color.r,m.color.g,m.color.b)));
     }
     if (m.name === 'brass') {
       m.lightsNode = lights([key]);
@@ -492,13 +501,18 @@ export function deskReflections(
       const eye = cameraPosition.sub(positionWorld).normalize();
       const reflected = reflect(eye.negate(), normalWorld);
       const fresnel = normalWorld.dot(eye).clamp(0, 1).oneMinus().pow(5).mul(0.27).add(0.1);
-      const specular = cubeTexture(target.texture, reflected).level(float(1.95 + shift)).rgb;
+      // Below its middle the globe faces the stone. Milk glass shows that as a
+      // soft tone. The stripes of sun on the stone would make it look clear.
+      const above = smoothstep(-0.3, 0.25, reflected.y);
+      const specular = cubeTexture(target.texture, reflected)
+        .level(mix(float(4.6 + shift), float(1.95 + shift), above))
+        .rgb.mul(above.mul(0.6).add(0.4));
       // A cloudy inner layer picks up broad illumination through the wall
       // of the bulb, even on the side facing away from the window.
       const scattered = cubeTexture(target.texture, vec3(0.93, 0.19, -0.04))
         .level(float(6.7 + shift))
-        .rgb.mul(normalWorld.x.mul(0.07).add(0.157))
-        .mul(vec3(1, 0.96, 0.89));
+        .rgb.mul(normalWorld.x.mul(0.11).add(normalWorld.y.mul(0.035)).add(0.27))
+        .mul(vec3(1, 0.965, 0.91));
       m.emissiveNode = (m.emissiveNode as T.Node<'vec3'>).add(specular.mul(fresnel)).add(scattered);
     }
   });

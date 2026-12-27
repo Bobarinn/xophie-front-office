@@ -3,8 +3,8 @@
 // the booking and takes a second frame.
 //
 //   npm run dev                                     in another terminal
-//   node scripts/frames.mjs renders/step-09         1920 × 1200, all six hours
-//   node scripts/frames.mjs renders/step-09 390x844 17:30 19:30
+//   node scripts/frames.mjs renders/step-10         1920 × 1200, all six hours
+//   node scripts/frames.mjs renders/step-10 390x844 17:30 19:30
 //
 // It needs Chrome, and shrinks the frames with sips,
 // which comes with macOS.
@@ -19,6 +19,8 @@ const [width, height] = size.split('x').map(Number);
 const phone = width < 600;
 const hours = asked.length ? asked : ['06:30', '09:00', '12:30', '17:30', '19:30', '23:00'];
 const place = 'date=2026-03-20&lat=32&lon=-78.5&tz=-5';
+// Several windows at once would make the page choose a lower level.
+const level = phone ? '' : '&quality=full';
 mkdirSync(folder, { recursive: true });
 
 async function shoot(times) {
@@ -35,7 +37,7 @@ async function shoot(times) {
   try {
     for (const time of times) {
       const name = time.replace(':', '');
-      await page('Page.navigate', { url: `http://127.0.0.1:5193/?review=1&sample=1&time=${time}&${place}` });
+      await page('Page.navigate', { url: `http://127.0.0.1:5193/?review=1&sample=1&time=${time}&${place}${level}` });
       await wait(300);
       await until("document.querySelector('.xo')?.dataset.ready && !!window.study");
       // Hide the review tools, and hold full resolution while several run at once.
@@ -57,6 +59,8 @@ async function shoot(times) {
 // Three windows at a time. More would fight over the graphics chip.
 const groups = [[], [], []];
 hours.forEach((time, i) => groups[i % 3].push(time));
-await Promise.all(groups.filter((group) => group.length).map(shoot));
+// If one fails, the others still finish and close.
+const failed = (await Promise.allSettled(groups.filter((group) => group.length).map(shoot))).filter((r) => r.reason);
+for (const { reason } of failed) console.error(reason.message);
 // Node can keep waiting on a connection to a window that has closed.
-process.exit();
+process.exit(failed.length ? 1 : 0);

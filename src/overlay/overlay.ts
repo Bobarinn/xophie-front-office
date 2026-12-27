@@ -60,8 +60,26 @@ const labels: Record<Phase, string> = {
   ended: 'Ring again',
 };
 
-// Keeps a word such as new-patient on one line.
-const whole = (text: string) => text.replace(/(\p{L})-(?=\p{L})/gu, '$1\u2060-\u2060');
+// Keeps new-patient, or Dr. and a name, on one line.
+const whole = (text: string) =>
+  text.replace(/(\p{L})-(?=\p{L})/gu, '$1\u2060-\u2060').replace(/\bDr\. /g, 'Dr.\u00a0');
+
+function creditLine(line: HTMLElement, { text, links = {} }: Credit) {
+  line.append(text);
+  for (const [name, address] of Object.entries(links)) {
+    const link = document.createElement('a');
+    link.href = address;
+    link.textContent = name;
+    // A new tab, so that following it does not hang up on a call.
+    link.target = '_blank';
+    link.rel = 'noopener';
+    const warning = document.createElement('span');
+    warning.className = 'xo-unseen';
+    warning.textContent = ' (opens in a new tab)';
+    link.append(warning);
+    line.append(' ', link);
+  }
+}
 
 export function overlay(el: HTMLElement, { practice, invitation, credit, voiced }: Copy) {
   const root = document.createElement('div');
@@ -90,23 +108,10 @@ export function overlay(el: HTMLElement, { practice, invitation, credit, voiced 
   if (credit) {
     const line = find('.xo-credit');
     line.hidden = false;
-    line.append(credit.text);
-    for (const [name, address] of Object.entries(credit.links ?? {})) {
-      const link = document.createElement('a');
-      link.href = address;
-      link.textContent = name;
-      // A new tab, so that following it does not hang up on a call.
-      link.target = '_blank';
-      link.rel = 'noopener';
-      const warning = document.createElement('span');
-      warning.className = 'xo-unseen';
-      warning.textContent = ' (opens in a new tab)';
-      link.append(warning);
-      line.append(' ', link);
-    }
+    creditLine(line, credit);
     if (credit.notice) {
       const notice = document.createElement('span');
-      notice.textContent = credit.notice;
+      creditLine(notice, credit.notice);
       line.append(' ', notice);
     }
   }
@@ -303,6 +308,8 @@ export function overlay(el: HTMLElement, { practice, invitation, credit, voiced 
       const spot = place(w, h);
       layout = root.dataset.layout = spot.layout;
       const { left, top, width, height, lamp } = spot;
+      // The window of a small laptop leaves little wall to write on.
+      root.toggleAttribute('data-snug', layout === 'wide' && height < 365);
       if (layout !== 'stacked') set({ left, top, width, height });
       set({ lamp });
       file();

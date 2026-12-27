@@ -20,11 +20,11 @@ export type Tier = {
 
 export const tiers: Record<Tier['name'], Tier> = {
   full: {
-    name: 'full', density: 2, across: 2400, shadow: 4096, soft: 12, beam: 12, blur: 13,
+    name: 'full', density: 2, across: 2400, shadow: 4096, soft: 18, beam: 12, blur: 13,
     motes: 900, mirror: 1, probe: 256, finish: 1, film: 30, daylight: 500,
   },
   balanced: {
-    name: 'balanced', density: 1.5, across: 1920, shadow: 4096, soft: 10, beam: 10, blur: 11,
+    name: 'balanced', density: 1.5, across: 1920, shadow: 4096, soft: 15, beam: 10, blur: 11,
     motes: 900, mirror: 0.85, probe: 256, finish: 1, film: 30, daylight: 1000,
   },
   light: {

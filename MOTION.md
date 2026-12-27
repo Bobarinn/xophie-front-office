@@ -1,6 +1,6 @@
 # Motion for Xophie’s public website
 
-Design notes for the landing page and its call demo. Step 6 built the bell, the camera move and the speaking lamp. Step 7 built the captions, the card, the log and the button. Recorded voices are still to come. Timings are starting points for testing.
+Design notes for the landing page and its call demo. Step 6 built the bell, the camera move and the speaking lamp. Step 7 built the captions, the card, the log and the button. The bell now reaches a live agent, so no voices were recorded. Timings are starting points for testing.
 
 The bell signals a visitor’s action. The globe tells us when Xophie is speaking. The card shows what she accomplished. Give each its own moment and keep the rest of the scene quiet.
 

@@ -8,9 +8,11 @@
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",
     "preview": "vite preview",
+    "site": "npm run check && vite build --config vite.site.config.ts",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
+    "@livekit/protocol": "^1.56.0",
     "@neondatabase/serverless": "^1.2.2",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",

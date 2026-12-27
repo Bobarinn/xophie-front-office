@@ -36,8 +36,9 @@ export type FrontOffice = {
   destroy(): void;
 };
 
+type Line = { text: string; links?: Record<string, string> };
 // `notice` is a second line for anything a caller should know first.
-export type Credit = { text: string; links?: Record<string, string>; notice?: string };
+export type Credit = Line & { notice?: Line };
 
 export type FrontOfficeOptions = {
   practice?: string;

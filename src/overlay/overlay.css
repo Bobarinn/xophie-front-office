@@ -159,8 +159,8 @@
   text-wrap: pretty;
 }
 .xo-credit a {
-  margin-left: 0.25em;
   color: inherit;
+  text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;
 }
@@ -450,6 +450,39 @@
   .xo-log ol {
     /* Nine lines fit before anything scrolls. */
     min-height: 130px;
+  }
+}
+
+/* The same with less room above the desk: smaller and closer together. */
+.xo[data-snug] {
+  .xo-words {
+    align-content: safe center;
+  }
+  .xo-title {
+    margin-top: 12px;
+    font-size: min(var(--width) / 5.9, var(--height) * 0.155);
+  }
+  .xo-intro {
+    margin-top: 10px;
+    font-size: 15px;
+    line-height: 1.42;
+  }
+  .xo-credit {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .xo-act {
+    gap: 14px;
+    margin-top: 12px;
+  }
+  .xo-face {
+    height: 48px;
+    padding: 0 20px;
+  }
+  .xo-now {
+    font-size: 13px;
+    line-height: 1.3;
   }
 }
 

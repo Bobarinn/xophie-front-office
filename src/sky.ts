@@ -126,6 +126,13 @@ function* horizon() {
   return t;
 }
 
+// Windows across the green: centre, half width, half height and brightness.
+const houseLights = [
+  [0.336, 0.408, 0.0075, 0.0105, 1],
+  [0.362, 0.408, 0.0075, 0.0105, 0.55],
+  [0.452, 0.385, 0.0105, 0.012, 0.8],
+];
+
 export function* windowSky(scene: T.Scene, { mirror }: Tier) {
   const view = positionWorld.sub(cameraPosition).normalize();
   const atmosphere = sky(view);
@@ -138,6 +145,7 @@ export function* windowSky(scene: T.Scene, { mirror }: Tier) {
   const lowSky = uniform(new T.Color());
   const hill = uniform(new T.Color());
   const starLight = uniform(0);
+  const town = uniform(0);
   const uv = view.zy.div(view.x.max(0.1)).mul(vec2(0.87, 1.49)).add(vec2(1.07, 0.5));
   const veil = texture(yield* horizon(), uv);
   const air = mix(lowSky, zenith, smoothstep(-0.045, 0.27, view.y));
@@ -151,7 +159,20 @@ export function* windowSky(scene: T.Scene, { mirror }: Tier) {
   // Leaves facing the sky are yellower than those in shade.
   const leaf = mix(vec3(0.86, 1, 1.02), vec3(1.16, 1.12, 0.74), veil.a);
   const foliage = slope.mul(leaf).mul(veil.a.mul(1.18).add(0.1));
-  const ground = mix(distant, foliage, veil.g.mul(0.97));
+  // After dark the street lamp beyond the right-hand edge rakes the crowns and
+  // the lawn, and a house across the green still has its lights on.
+  const fromLamp = uv.sub(vec2(0.74, 0.36)).mul(vec2(2.1, 3.4)).length();
+  const raked = vec3(0.5, 0.74, 0.52)
+    .mul(veil.a.pow(3).mul(2.6))
+    .mul(fromLamp.mul(-3.4).exp())
+    .mul(veil.g);
+  let rooms: T.Node<'float'> = float(0);
+  for (const [x, y, w, h, level] of houseLights) {
+    const q = uv.sub(vec2(x, y)).abs().sub(vec2(w, h));
+    rooms = rooms.add(smoothstep(0.008, -0.009, q.x.max(q.y)).mul(level));
+  }
+  const homely = vec3(1, 0.55, 0.22).mul(rooms).mul(veil.g.mul(0.72).oneMinus());
+  const ground = mix(distant, foliage, veil.g.mul(0.97)).add(raked.mul(0.3).add(homely.mul(0.42)).mul(town));
   const material = new T.MeshBasicNodeMaterial();
   material.colorNode = ground.mul(float(1).sub(smoothstep(0.15, 0.4, view.y.negate()).mul(0.3)));
   const glass = new T.Mesh(new T.PlaneGeometry(3.36, 2.1), material);
@@ -204,6 +225,7 @@ export function* windowSky(scene: T.Scene, { mirror }: Tier) {
     lowSky.value.lerp(new T.Color(0xffbb68).multiplyScalar(1.95), sunset * (1 - east) * 0.89);
     hill.value.lerp(new T.Color(0xaf7f47).multiplyScalar(1.85), sunset * (1 - east) * 0.52);
     zenith.value.lerp(new T.Color(0xffd69d).multiplyScalar(1.15), sunset * (1 - east) * 0.63);
+    town.value = 1 - smooth(el, -19, -7);
     starLight.value = 1.5 * (1 - smooth(el, -22, -11));
   };
 }
