@@ -1,17 +1,65 @@
 # Xophie front office
 
-A dental reception desk drawn live in the browser, lit by the visitor's own time of day. The words sit over the room: a headline lettered on the wall, a clock, one button, captions, an appointment card and a call log. Ringing the bell starts a real conversation with the Xophie voice agent, or plays a silent sample call when that is not possible. The site and application remain separate.
+![A small dental reception at 5:30 PM. Low sun throws the shadows of blinds and a plant across the wall, behind the words “The front desk never closes.”](renders/step-09/1730.jpg)
 
-[Motion reference for the public site](MOTION.md) · [Room study](renders/step-01/README.md) · [Sunlight study](renders/step-02/README.md) · [Materials](renders/step-03/README.md) · [Phone, plant and chairs](renders/step-04/README.md) · [Light, air and lens](renders/step-05/README.md) · [The bell, the camera and the lamp](renders/step-06/README.md) · [The words, the card and the log](renders/step-07/README.md) · [Phones, access and speed](renders/step-09/README.md) · [Page review](renders/step-09/compare.html)
+Xophie is an AI receptionist for dental offices, and this is its front desk. The room is drawn live in the browser and lit by the visitor's own time of day. Ring the bell and Xophie answers out loud: it asks what is wrong, finds an opening, fills in an appointment card and writes down everything it did.
+
+A portfolio project by Kolade Victor Abobarin. Brightside Dental is not a real practice.
+
+<table>
+  <tr><th width="33%">Morning</th><th width="33%">Dusk</th><th width="33%">During a call</th></tr>
+  <tr>
+    <td><img src="renders/step-09/0900.jpg" alt="The same room in clean morning light"></td>
+    <td><img src="renders/step-09/1930.jpg" alt="The same room at dusk, lit by the desk lamp"></td>
+    <td><img src="renders/step-09/live-1730.jpg" alt="The view from the counter, with captions, an appointment card and a call log"></td>
+  </tr>
+</table>
+
+- **The room is made in code.** There are no 3D model files or photographs. TypeScript builds every object and texture, and three.js draws them with WebGPU, or WebGL 2 where that is missing.
+- **The light is worked out, not painted.** The height of the sun and the colour of the sky come from the date, time and place. The beam is turned toward the window so that shadows fall inside, and the reflected light is solved from there.
+- **The conversation is real.** LiveKit carries the call to a Python voice agent that uses Deepgram to listen, GPT-4.1 mini to think and Cartesia to speak. Its code is in [xophie-agent-livekit](https://github.com/Bobarinn/xophie-agent-livekit/blob/front-office/front_office.py). Each call is saved as text in Neon Postgres.
+- **It loads quickly and adapts.** The words and a still picture appear in about 0.1 seconds on an Apple M2, and the room follows after about 1.6. It picks one of three quality levels to suit the machine.
+- **It works without a mouse or a graphics chip.** The bell and call can be used by keyboard and screen reader, and with reduced motion the camera stays still.
+
+The [Step 9 report](renders/step-09/README.md) has all six hours of the day, the measurements and an honest list of what still looks computer-generated.
+
+## Run it
+
+It needs [Node 24](https://nodejs.org).
+
+```bash
+git clone https://github.com/Bobarinn/xophie-front-office.git
+cd xophie-front-office
+npm ci
+npm run dev
+```
+
+Then open `http://127.0.0.1:5193`. Without any keys the bell plays a silent sample call. [Live calls](#live-calls) explains how to connect the voice agent.
+
+## How it was made
+
+Each step ended with pictures at the same six hours and a critique.
+
+1. [The room and the camera](renders/step-01/README.md)
+2. [Sunlight and shadows](renders/step-02/README.md)
+3. [Materials](renders/step-03/README.md)
+4. [The phone, plant and chairs](renders/step-04/README.md)
+5. [Reflected light, air and lens](renders/step-05/README.md)
+6. [The bell, the camera and the lamp](renders/step-06/README.md)
+7. [The words, the card and the log](renders/step-07/README.md)
+8. Recorded voices were planned here and dropped, because the bell now reaches a live agent.
+9. [Phones, access and speed](renders/step-09/README.md)
+
+[The motion notes](MOTION.md) describe how things on the page should move.
 
 ## Preview
 
-With Node 24, run `npm ci` and `npm run dev`. Open [the visitor view](http://127.0.0.1:5193/). The room is drawn on load, on resize, as the sun moves and while the camera, bell or lamp changes. Between those, only dust and grain are redrawn, at about 30 frames a second. With reduced motion they hold still. It uses WebGPU with a WebGL 2 fallback. Append `?webgl=1` to check the fallback.
+The room is drawn on load, on resize, as the sun moves and while the camera, bell or lamp changes. Between those, only dust and grain are redrawn, at about 30 frames a second. With reduced motion they hold still. It uses WebGPU with a WebGL 2 fallback. Append `?webgl=1` to check the fallback.
 
 Press **Shift+T** to reveal the time scrubber, use the arrow keys to step by one minute, and press **Escape** to hide it. During a call **Escape** hangs up instead. The six buttons jump to review times. **Local now** resumes the clock. The live page re-reads the local clock and stops drawing when it is hidden or scrolled out of view.
 
-- [Fixed local time](http://127.0.0.1:5193/?time=19:42) accepts any valid 24-hour HH:MM value. A missing or invalid value leaves the clock running.
-- [Art-directed golden hour](http://127.0.0.1:5193/?time=17:30&date=2026-03-20&lat=32&lon=-78.5&tz=-5) and [the corresponding geometric direction](http://127.0.0.1:5193/?time=17:30&date=2026-03-20&lat=32&lon=-78.5&tz=-5&solar=exact) share a sky. The hero brings the direct beam toward the south window to keep shadows in the small office. “Exact solar angles” uses the unmodified computed vector. The angle readout always shows the astronomical position.
+- **Fixed local time:** `?time=19:42` accepts any valid 24-hour HH:MM value. A missing or invalid value leaves the clock running.
+- **Golden hour:** `?time=17:30&date=2026-03-20&lat=32&lon=-78.5&tz=-5` shows the art-directed light. Add `&solar=exact` for the true direction of the sun under the same sky. The hero brings the direct beam toward the south window to keep shadows in the small office. “Exact solar angles” uses the unmodified computed vector. The angle readout always shows the astronomical position.
 - Use `?debug=1` to open the controls on a touch device. Combine URL parameters with `&`. The calendar override is `date=YYYY-MM-DD`. Latitude and longitude are signed degrees north and east. The `tz` parameter is the signed UTC offset in hours.
 - Without overrides the scene uses 32° N, a longitude estimated from the standard time zone and the browser’s local UTC offset. These are approximate lighting coordinates. The site makes no location request.
 
@@ -119,9 +167,9 @@ After each numbered step, render and inspect **all six** local times in order. K
 
 The step comparisons use March 20, 2026 at 32° N, 78.5° W and UTC−5. The live view uses the current day.
 
-With the development server running, `node scripts/frames.mjs renders/step-09` photographs the page at all six hours, before a call and at the booking. Add `390x844` for a phone. It needs Chrome and macOS. [Switch between the frames](http://127.0.0.1:5193/renders/step-09/compare.html).
+With the development server running, `node scripts/frames.mjs renders/step-09` photographs the page at all six hours, before a call and at the booking. Add `390x844` for a phone. It needs Chrome and macOS. To switch between the frames, open `/renders/step-09/compare.html` on the same server.
 
-To see the bare room, start the server with `XOPHIE_REVIEW=1 npm run dev` and open [the frame controls](http://127.0.0.1:5193/?review=1). “Render review frames” saves twelve 1920 × 1200 frames without words to `renders/room/`, downsampled from 3840 × 2400. The export route is local to the development server and disabled by default.
+To see the bare room, start the server with `XOPHIE_REVIEW=1 npm run dev` and open the frame controls at `/?review=1`. “Render review frames” saves twelve 1920 × 1200 frames without words to `renders/room/`, downsampled from 3840 × 2400. The export route is local to the development server and disabled by default.
 
 To time a frame, run `measure('17:30', 2560, 1440)` in the browser console on the frame controls page. It returns milliseconds for a full redraw. Add `60, 'all', speaking` for the counter view.
 
