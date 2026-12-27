@@ -84,6 +84,7 @@
    the small words clear. */
 .xo-mark,
 .xo-intro,
+.xo-credit,
 .xo-now,
 .xo-line {
   text-shadow:
@@ -98,6 +99,7 @@
 .xo-mark,
 .xo-title,
 .xo-intro,
+.xo-credit,
 .xo-now,
 .xo-line {
   transition:
@@ -121,7 +123,29 @@
   line-height: 1.48;
   text-wrap: pretty;
 }
-.xo:not([data-phase='idle']) :is(.xo-mark, .xo-title, .xo-intro) {
+.xo-credit {
+  font-size: 14px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+.xo-credit a {
+  margin-left: 0.25em;
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.xo-credit span {
+  display: block;
+}
+.xo-credit a:hover {
+  text-decoration-thickness: 2px;
+}
+.xo-credit a:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+.xo:not([data-phase='idle']) :is(.xo-mark, .xo-title, .xo-intro, .xo-credit) {
   opacity: 0;
   visibility: hidden;
   transition:
@@ -344,12 +368,16 @@
     margin-top: calc(var(--height) * 0.05);
     font-size: clamp(15px, var(--width) / 22, 21px);
   }
+  .xo-credit {
+    grid-area: 4 / 1;
+    margin-top: calc(var(--height) * 0.025);
+  }
   .xo-caption {
-    grid-area: 1 / 1 / 4 / 2;
+    grid-area: 1 / 1 / 5 / 2;
     --said: clamp(22px, min(var(--width) / 11.2, var(--height) / 10), 52px);
   }
   .xo-act {
-    grid-area: 4 / 1;
+    grid-area: 5 / 1;
     margin-top: calc(var(--height) * 0.07);
   }
   .xo-record {
@@ -435,9 +463,12 @@
   }
   .xo-intro {
     max-width: 38em;
-    margin-bottom: 16px;
+    margin-bottom: 8px;
     font-size: 16px;
     line-height: 1.42;
+  }
+  .xo-credit {
+    margin-bottom: 16px;
   }
   .xo-act {
     /* Three lines of status, so the sheet keeps its height when they change. */
@@ -495,7 +526,7 @@
   }
 }
 .xo[data-layout='stacked']:not([data-phase='idle']) {
-  .xo-intro {
+  :is(.xo-intro, .xo-credit) {
     display: none;
   }
   .xo-ask {
@@ -507,8 +538,14 @@
 
 .xo[data-layout='low'] {
   .xo-intro,
+  .xo-credit span,
   .xo-more {
     display: none;
+  }
+  .xo-credit {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 1.35;
   }
   .xo-title {
     font-size: clamp(26px, var(--width) / 5.6, 44px);
@@ -616,7 +653,7 @@
   .xo-line.is-leaving {
     display: none;
   }
-  .xo :is(.xo-mark, .xo-title, .xo-intro, .xo-now, .xo-line, .xo-room) {
+  .xo :is(.xo-mark, .xo-title, .xo-intro, .xo-credit, .xo-now, .xo-line, .xo-room) {
     transition: none;
   }
 }

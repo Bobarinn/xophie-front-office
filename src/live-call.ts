@@ -113,11 +113,15 @@ export function liveCall(endpoint = '/api/ring') {
       room.registerTextStreamHandler('lk.transcription', async (reader, { identity }) => {
         const who = identity === me.identity ? 'You' : 'Xophie';
         let text = '';
-        for await (const part of reader) {
-          text += part;
-          if (over) return;
-          answer();
-          if (text.trim()) office.pushCaption(who, text);
+        try {
+          for await (const part of reader) {
+            text += part;
+            if (over) return;
+            answer();
+            if (text.trim()) office.pushCaption(who, text);
+          }
+        } catch {
+          // The call ended in the middle of a sentence. What was said stays.
         }
       });
       room.on(RoomEvent.Disconnected, () => {

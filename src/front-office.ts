@@ -32,11 +32,16 @@ export type FrontOffice = {
   destroy(): void;
 };
 
+// `notice` is a second line for anything a caller should know first.
+export type Credit = { text: string; links?: Record<string, string>; notice?: string };
+
 export type FrontOfficeOptions = {
   practice?: string;
   hours?: Hours;
   // The sentence that asks a visitor to ring.
   invitation?: string;
+  // Who made this, in small type under the invitation.
+  credit?: Credit;
   // A visitor rang. Start a call here and drive the office with the handle.
   // `signal` aborts when the call ends for any reason, including a hang-up.
   // Without this the bell plays the sample call.
@@ -53,13 +58,14 @@ export function mountFrontOffice(el: HTMLElement, options: FrontOfficeOptions = 
     practice = 'Brightside Dental',
     hours = officeHours,
     invitation = 'Ring the bell and hear it for yourself.',
+    credit,
     onRing = sampleCall,
     params = new URLSearchParams(),
     review = false,
   } = options;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const watch = clockwork(params, review);
-  const page = overlay(el, { practice, invitation });
+  const page = overlay(el, { practice, invitation, credit });
   const closing = new AbortController();
   const { signal } = closing;
   let room: Room | undefined,

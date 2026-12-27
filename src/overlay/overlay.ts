@@ -1,12 +1,12 @@
 import './fonts.css';
 import './overlay.css';
 import type { Change, Phase } from '../call';
-import type { Appointment } from '../front-office';
+import type { Appointment, Credit } from '../front-office';
 import type { Tone } from './lettering';
 import { onWall, place, type Layout } from './placement';
 import { continues, duration, tail, wallClock } from './words';
 
-type Copy = { practice: string; invitation: string };
+type Copy = { practice: string; invitation: string; credit?: Credit };
 
 const rows = [
   ['patient', 'Patient'],
@@ -32,6 +32,7 @@ const template = `
     </div>
     <div class="xo-ask">
       <p class="xo-intro">Xophie answers the phone for dental offices, books into the schedule, and writes down everything it did. <span></span></p>
+      <p class="xo-credit" hidden></p>
       <div class="xo-act">
         <button class="xo-bell" type="button"><span class="xo-face">${icon}<span class="xo-label">Ring the bell</span></span></button>
         <p class="xo-now"><time></time><span class="xo-status"></span><span class="xo-more"></span></p>
@@ -60,7 +61,7 @@ const labels: Record<Phase, string> = {
 // Keeps a word such as new-patient on one line.
 const whole = (text: string) => text.replace(/(\p{L})-(?=\p{L})/gu, '$1\u2060-\u2060');
 
-export function overlay(el: HTMLElement, { practice, invitation }: Copy) {
+export function overlay(el: HTMLElement, { practice, invitation, credit }: Copy) {
   const root = document.createElement('div');
   root.className = 'xo';
   root.dataset.phase = 'idle';
@@ -83,6 +84,22 @@ export function overlay(el: HTMLElement, { practice, invitation }: Copy) {
     aloud = find('.xo-aside');
   find('.xo-practice').textContent = practice;
   find('.xo-intro span').textContent = invitation;
+  if (credit) {
+    const line = find('.xo-credit');
+    line.hidden = false;
+    line.append(credit.text);
+    for (const [name, address] of Object.entries(credit.links ?? {})) {
+      const link = document.createElement('a');
+      link.href = address;
+      link.textContent = name;
+      line.append(' ', link);
+    }
+    if (credit.notice) {
+      const notice = document.createElement('span');
+      notice.textContent = credit.notice;
+      line.append(' ', notice);
+    }
+  }
   el.append(root);
 
   let phase: Phase = 'idle',
