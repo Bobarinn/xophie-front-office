@@ -23,6 +23,10 @@ A portfolio project by Kolade Victor Abobarin. Brightside Dental is not a real p
 
 The [Step 10 report](renders/step-10/README.md) has all six hours of the day and an honest list of what still looks computer-generated. The [Step 9 report](renders/step-09/README.md) has the measurements.
 
+## Privacy
+
+Xophie is a portfolio project, not a real dental practice. When you ring the bell, LiveKit, Deepgram, OpenAI and Cartesia process your voice and words so Xophie can answer. The text of the call is saved in a private database (Neon), and phone numbers and email addresses are removed automatically. Please don't share real medical details.
+
 ## Run it
 
 It needs [Node 24](https://nodejs.org).
