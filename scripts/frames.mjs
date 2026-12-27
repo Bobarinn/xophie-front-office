@@ -103,7 +103,7 @@ async function shoot(times) {
   try {
     for (const time of times) {
       const name = time.replace(':', '');
-      await page('Page.navigate', { url: `http://127.0.0.1:5193/?review=1&time=${time}&${place}` });
+      await page('Page.navigate', { url: `http://127.0.0.1:5193/?review=1&sample=1&time=${time}&${place}` });
       await wait(300);
       await until("document.querySelector('.xo')?.dataset.ready && !!window.study");
       // Hide the review tools, and hold full resolution while several run at once.

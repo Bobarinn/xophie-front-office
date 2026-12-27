@@ -35,6 +35,8 @@ export type FrontOffice = {
 export type FrontOfficeOptions = {
   practice?: string;
   hours?: Hours;
+  // The sentence that asks a visitor to ring.
+  invitation?: string;
   // A visitor rang. Start a call here and drive the office with the handle.
   // `signal` aborts when the call ends for any reason, including a hang-up.
   // Without this the bell plays the sample call.
@@ -50,13 +52,14 @@ export function mountFrontOffice(el: HTMLElement, options: FrontOfficeOptions = 
   const {
     practice = 'Brightside Dental',
     hours = officeHours,
+    invitation = 'Ring the bell and hear it for yourself.',
     onRing = sampleCall,
     params = new URLSearchParams(),
     review = false,
   } = options;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const watch = clockwork(params, review);
-  const page = overlay(el, { practice });
+  const page = overlay(el, { practice, invitation });
   const closing = new AbortController();
   const { signal } = closing;
   let room: Room | undefined,

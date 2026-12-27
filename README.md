@@ -1,6 +1,6 @@
 # Xophie front office
 
-Step 7 puts the words over the room: a headline lettered on the wall, a live clock, one button, captions, an appointment card and a call log. Ringing the bell plays a silent sample call. There is no recorded voice yet, and the site and application remain separate.
+Step 7 puts the words over the room: a headline lettered on the wall, a live clock, one button, captions, an appointment card and a call log. Ringing the bell starts a real conversation with the Xophie voice agent, or plays a silent sample call when that is not possible. The site and application remain separate.
 
 [Motion reference for the public site](MOTION.md) · [Room study](renders/step-01/README.md) · [Sunlight study](renders/step-02/README.md) · [Materials](renders/step-03/README.md) · [Phone, plant and chairs](renders/step-04/README.md) · [Light, air and lens](renders/step-05/README.md) · [The bell, the camera and the lamp](renders/step-06/README.md) · [The words, the card and the log](renders/step-07/README.md) · [Page review](renders/step-07/compare.html)
 
@@ -39,6 +39,24 @@ The element needs a height. All options are optional, and without `onRing` the b
 - `pushLogEntry(text)`, stamped with the time shown on the page.
 - `setAppointment({ patient, reason, when, provider, status })`. Only the fields given are changed. An empty string clears one.
 - `destroy()` ends the call and removes everything.
+
+## Live calls
+
+`src/live-call.ts` runs a real call. It asks for the microphone, gets a pass from `/api/ring` and joins a new LiveKit room, where `front_office.py` in the xophie-agent repository answers as a demo office. The agent's words, its log entries and the appointment card arrive as they happen, and its voice drives the lamp. The LiveKit library is loaded when the bell is rung.
+
+If there is no microphone, no answer or no free time left, the visitor gets the sample call and the log says why. `?sample=1` always plays the sample call.
+
+`server/ring.ts` hands out the pass. Vite serves it in development and `api/ring.ts` serves it on Vercel. Visitors choose nothing: the room is new each time, the pass lasts two minutes and allows a microphone only, and requests from other sites are refused. To stay within LiveKit's free credit there is a limit of 45 minutes a month, 15 minutes a day and three calls at once. A call lasts three minutes at most. The same limits are in `front_office.py`, which has the last word.
+
+The agent saves each call as text in a Neon table. The page never touches that table. The server function can read the minutes used and nothing else.
+
+To run it locally, copy `.env.example` to `.env.local` and fill it in, then in `xophie-agent` run:
+
+```bash
+AGENT_NAME=xophie-local .venv/bin/python agent.py dev
+```
+
+Always give a local agent its own name. With the default name it would share real calls with the deployed one.
 
 ## Words
 

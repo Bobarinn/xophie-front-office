@@ -1,6 +1,7 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { ring } from './server/ring.ts';
 
 // Local review only. Save the bare room, without the words, at the reference
 // aspect ratio. scripts/frames.mjs photographs the whole page.
@@ -8,6 +9,21 @@ import { join } from 'node:path';
 export default defineConfig({
   server: { host: '127.0.0.1', port: 5193, strictPort: true, watch: { ignored: ['**/renders/**'] } },
   plugins: [
+    {
+      // Starts real calls, using the settings in .env.local. On Vercel api/ring.ts does this.
+      name: 'local-ring',
+      configureServer(server) {
+        const settings = { ...process.env, ...loadEnv(server.config.mode, process.cwd(), '') };
+        server.middlewares.use('/api/ring', async (req, res) => {
+          const request = new Request('http://' + req.headers.host + '/api/ring', {
+            method: req.method,
+            headers: { origin: req.headers.origin ?? '', host: req.headers.host ?? '' },
+          });
+          const answer = await ring(request, settings);
+          res.writeHead(answer.status, Object.fromEntries(answer.headers)).end(await answer.text());
+        });
+      },
+    },
     {
       name: 'local-frame-review',
       configureServer(server) {

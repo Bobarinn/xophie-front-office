@@ -79,3 +79,11 @@ test('the wall is read by its darkest and lightest parts', () => {
   const { dark, light } = spread(pixels);
   assert.ok(dark < 0.01 && light > 0.99);
 });
+
+test('a doctor keeps their title when a long answer is trimmed', () => {
+  const said =
+    'Yes, we can do that for you here. On Wednesday the 30th of December in the morning I have an opening with ' +
+    'Dr. Lindqvist for a whitening consultation at 8 AM. Would you like that time, or should I check for another?';
+  assert.equal(tail(said), 'Would you like that time, or should I check for another?');
+  assert.equal(tail('First one here. Ask Dr. Okafor about it. Is that all right?', 48), 'Ask Dr. Okafor about it. Is that all right?');
+});

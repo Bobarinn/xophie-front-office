@@ -6,7 +6,7 @@ import type { Tone } from './lettering';
 import { onWall, place, type Layout } from './placement';
 import { continues, duration, tail, wallClock } from './words';
 
-type Copy = { practice: string };
+type Copy = { practice: string; invitation: string };
 
 const rows = [
   ['patient', 'Patient'],
@@ -31,7 +31,7 @@ const template = `
       <div class="xo-caption"></div>
     </div>
     <div class="xo-ask">
-      <p class="xo-intro">Xophie answers the phone for dental offices, books into the schedule, and writes down everything it did. <span>Ring the bell and hear it for yourself.</span></p>
+      <p class="xo-intro">Xophie answers the phone for dental offices, books into the schedule, and writes down everything it did. <span></span></p>
       <div class="xo-act">
         <button class="xo-bell" type="button"><span class="xo-face">${icon}<span class="xo-label">Ring the bell</span></span></button>
         <p class="xo-now"><time></time><span class="xo-status"></span><span class="xo-more"></span></p>
@@ -60,7 +60,7 @@ const labels: Record<Phase, string> = {
 // Keeps a word such as new-patient on one line.
 const whole = (text: string) => text.replace(/(\p{L})-(?=\p{L})/gu, '$1\u2060-\u2060');
 
-export function overlay(el: HTMLElement, { practice }: Copy) {
+export function overlay(el: HTMLElement, { practice, invitation }: Copy) {
   const root = document.createElement('div');
   root.className = 'xo';
   root.dataset.phase = 'idle';
@@ -82,6 +82,7 @@ export function overlay(el: HTMLElement, { practice }: Copy) {
     timer = find('.xo-timer'),
     aloud = find('.xo-aside');
   find('.xo-practice').textContent = practice;
+  find('.xo-intro span').textContent = invitation;
   el.append(root);
 
   let phase: Phase = 'idle',

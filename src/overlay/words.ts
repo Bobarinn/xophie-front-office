@@ -22,14 +22,14 @@ export function duration(milliseconds: number) {
 export function tail(text: string, limit = 170) {
   const clean = text.trim().replace(/\s+/g, ' ');
   if (clean.length <= limit) return clean;
-  const sentences = clean.match(/[^.?!]+(?:[.?!]+(?=\s|$)|[.?!](?=\S)|$)+/g) ?? [clean];
+  // The dot in Dr. Okafor does not end a sentence.
+  const sentences = clean.split(/(?<=[.?!])(?<!\b(?:Dr|Mrs?|Ms|St)\.) /);
   let kept = '';
   for (const sentence of sentences.reverse()) {
-    if (kept && kept.length + sentence.length > limit) break;
-    kept = sentence + kept;
+    if (kept && kept.length + 1 + sentence.length > limit) break;
+    kept = kept ? sentence + ' ' + kept : sentence;
     if (kept.length > limit) break;
   }
-  kept = kept.trim();
   if (kept.length <= limit) return kept;
   const cut = kept.slice(-limit);
   return '… ' + cut.slice(cut.indexOf(' ') + 1);
