@@ -3,152 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Xophie — Reception study</title>
+    <title>Xophie. The front desk never closes.</title>
+    <meta
+      name="description"
+      content="Xophie answers the phone for dental offices, books into the schedule, and writes down everything it did."
+    />
     <style>
-      * {
-        box-sizing: border-box;
-      }
       body {
         margin: 0;
-        background: #1c1c1b;
-        color: #f3f1ea;
-        font: 15px system-ui;
+        background: #100e0c;
       }
-      canvas {
-        display: block;
+      #office {
+        height: 100vh;
         height: 100svh;
-        width: 100%;
-      }
-      #message {
-        position: fixed;
-        left: 5vw;
-        top: 5vh;
-      }
-      #review {
-        position: fixed;
-        bottom: 12px;
-        left: 12px;
-        right: 12px;
-        background: #101418df;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 8px;
-        padding: 10px;
-        border-radius: 10px;
-      }
-      fieldset {
-        margin: 0;
-        padding: 0;
-        border: 0;
-        width: 100%;
-        min-width: 0;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px 16px;
-        align-items: center;
-      }
-      #times {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-      #minute {
-        flex: 1 1 240px;
-        accent-color: #ffcf95;
-        margin: 0;
-      }
-      #review[hidden] {
-        display: none;
-      }
-      button {
-        font: inherit;
-        font-size: 13px;
-        background: #ffffff18;
-        border: 1px solid #fff3;
-        color: white;
-        border-radius: 4px;
-        cursor: pointer;
-        padding: 7px 11px;
-      }
-      button[aria-pressed='true'] {
-        color: #19191a;
-        background: #f7ebcf;
-      }
-      output {
-        font: 13px monospace;
-      }
-      #bell {
-        position: fixed;
-        left: 0;
-        top: 0;
-        border-radius: 45%;
-        cursor: pointer;
-        touch-action: manipulation;
-        -webkit-tap-highlight-color: transparent;
-      }
-      /* A plain control for this step. Its final design comes with the type. */
-      #call {
-        position: fixed;
-        left: max(20px, 4vw);
-        bottom: max(20px, 5vh);
-        min-width: 148px;
-        height: 52px;
-        padding: 0 24px;
-        border: 0;
-        border-radius: 999px;
-        background: #f4ecdf;
-        color: #17130f;
-        font: 500 16px system-ui;
-      }
-      #call:active {
-        scale: 0.97;
-      }
-      #call:focus-visible {
-        outline: 2px solid #f2b46b;
-        outline-offset: 4px;
-      }
-      #review:not([hidden]) ~ #call {
-        bottom: auto;
-        top: max(20px, 5vh);
-      }
-      .aside {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
-      @media (prefers-reduced-motion: no-preference) {
-        #call {
-          transition: scale 180ms cubic-bezier(0.3, 1.5, 0.6, 1);
-        }
-        #call:active {
-          transition-duration: 80ms;
-        }
       }
     </style>
   </head>
   <body>
-    <canvas
-      role="img"
-      aria-label="Architectural study of a dental reception with a curved counter and a south-facing window"
-    ></canvas>
-    <div id="message" role="status">Preparing the room…</div>
-    <div id="review" hidden>
-      <fieldset aria-label="Sun study">
-        <output id="details" for="minute" aria-live="off"></output>
-        <input id="minute" type="range" min="0" max="1439" step="1" aria-label="Local time" />
-        <div id="times"></div>
-        <label><input type="checkbox" id="exact" /> Exact solar angles</label>
-        <button id="export" hidden>Render review frames</button>
-        <output id="status"></output>
-      </fieldset>
-    </div>
-    <div id="bell" aria-hidden="true"></div>
-    <button id="call" type="button">Ring the bell</button>
-    <div id="announce" class="aside" role="status"></div>
+    <main id="office"></main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

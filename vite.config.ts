@@ -2,7 +2,8 @@ import { defineConfig } from 'vite';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-// Local review only. Save the renderer's output at the reference aspect ratio.
+// Local review only. Save the bare room, without the words, at the reference
+// aspect ratio. scripts/frames.mjs photographs the whole page.
 // No export route is shipped in the production build.
 export default defineConfig({
   server: { host: '127.0.0.1', port: 5193, strictPort: true, watch: { ignored: ['**/renders/**'] } },
@@ -38,7 +39,7 @@ export default defineConfig({
             res.writeHead(400).end();
             return;
           }
-          const out = join(process.cwd(), 'renders', 'step-06');
+          const out = join(process.cwd(), 'renders', 'room');
           await mkdir(out, { recursive: true });
           await writeFile(join(out, name + '.jpg'), file);
           res.writeHead(201).end();

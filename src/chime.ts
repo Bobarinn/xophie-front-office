@@ -88,5 +88,6 @@ export function chime() {
       if (to.state !== 'running') void to.resume();
       strike(to, through, to.currentTime + 0.004);
     }),
+    close: quietly(() => void audio?.close()),
   };
 }

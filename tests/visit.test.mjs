@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test, mock } from 'node:test';
 import { callFlow } from '../src/call.ts';
 import { Ember, Glide, Spring } from '../src/motion.ts';
-import { murmur, rehearse } from '../src/rehearsal.ts';
+import { murmur } from '../src/murmur.ts';
+import { sampleCall, script } from '../src/sample-call.ts';
 import { pace } from '../src/pace.ts';
 
 const run = (mover, target, seconds, rate) => {
@@ -55,7 +56,7 @@ test('the wall follows phrases while the glass follows speech', () => {
 
 test('one activation makes one call', () => {
   const seen = [];
-  const call = callFlow((phase) => seen.push(phase));
+  const call = callFlow(({ phase }) => seen.push(phase));
   assert.equal(call.ring(), true);
   assert.equal(call.ring(), false);
   call.setPhase('live');
@@ -66,31 +67,76 @@ test('one activation makes one call', () => {
   assert.throws(() => call.setPhase('booking'), RangeError);
 });
 
-test('hanging up silences every cue, and the next call starts clean', () => {
+// The office as the sample call sees it, without a page or a picture.
+function desk() {
+  const seen = { phases: [], captions: [], log: [], card: {}, level: 0, byVisitor: [] };
+  const call = callFlow(({ phase, byVisitor }) => {
+    seen.phases.push(phase);
+    seen.byVisitor.push(byVisitor);
+    if (phase === 'ringing') Object.assign(seen, { captions: [], log: [], card: {} });
+    if (phase !== 'live') seen.level = 0;
+  });
+  const office = {
+    setPhase: call.setPhase,
+    setVoiceLevel: (level) => (seen.level = level),
+    pushCaption: (who, text) => seen.captions.push([who, text]),
+    pushLogEntry: (text) => seen.log.push(text),
+    setAppointment: (fields) => Object.assign(seen.card, fields),
+  };
+  const ring = () => {
+    if (call.ring()) sampleCall(office, call.signal);
+  };
+  return { call, ring, seen };
+}
+const timed = (work) => {
   mock.timers.enable({ apis: ['setTimeout'] });
   try {
-    const seen = [];
-    let level = 0;
-    const call = callFlow((phase) => seen.push(phase));
-    call.ring();
-    rehearse(call, (v) => (level = v));
-    mock.timers.tick(900);
-    call.hangUp();
-    mock.timers.tick(60000);
-    assert.deepEqual(seen, ['ringing', 'ended']);
-    assert.equal(level, 0);
-
-    call.ring();
-    rehearse(call, (v) => (level = v));
-    mock.timers.tick(1600);
-    assert.equal(call.phase, 'live');
-    mock.timers.tick(27000);
-    assert.equal(call.phase, 'ended');
-    assert.deepEqual(seen, ['ringing', 'ended', 'ringing', 'live', 'ended']);
+    work((ms) => mock.timers.tick(ms));
   } finally {
     mock.timers.reset();
   }
-});
+};
+
+test('hanging up drops everything that had not happened yet', () =>
+  timed((pass) => {
+    const { call, ring, seen } = desk();
+    ring();
+    pass(9000);
+    assert.deepEqual(seen.card, { reason: 'Chipped tooth' });
+    const { captions, log } = seen;
+    assert.equal(captions.length, 3);
+    call.hangUp();
+    pass(60000);
+    assert.deepEqual(seen.phases, ['ringing', 'live', 'ended']);
+    assert.deepEqual(seen.byVisitor, [true, false, true]);
+    assert.equal(captions.length, 3);
+    assert.equal(log.length, 2);
+    assert.equal(seen.level, 0);
+  }));
+
+test('the sample call books one appointment and ends by itself, every time', () =>
+  timed((pass) => {
+    const { call, ring, seen } = desk();
+    for (let round = 0; round < 2; round++) {
+      ring();
+      ring(); // The brass can be struck again. It is still one call.
+      pass(1600);
+      assert.equal(call.phase, 'live');
+      pass(27000);
+      assert.equal(call.phase, 'ended');
+      assert.deepEqual(seen.card, {
+        reason: 'Chipped tooth',
+        when: 'Tomorrow, 9:40 AM',
+        provider: 'Dr. Okafor',
+        patient: 'Maya Reyes',
+        status: 'Booked',
+      });
+      assert.equal(seen.captions.length, script.filter((m) => m.say).length);
+      assert.equal(seen.log.at(-1), 'Audit entry written');
+      assert.equal(seen.byVisitor.at(-1), false);
+    }
+    assert.equal(seen.phases.length, 6);
+  }));
 
 test('late frames lower the resolution, and only late frames do', () => {
   const settle = (display, interval) => {

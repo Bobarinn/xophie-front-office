@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Xophie · Page review</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        background: #141514;
+        color: #eeede9;
+        font:
+          14px -apple-system,
+          BlinkMacSystemFont,
+          Helvetica,
+          sans-serif;
+      }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+      }
+      main {
+        width: min(94vw, calc((100svh - 158px) * 1.6), 1920px);
+        min-width: min(94vw, 640px);
+        padding: 20px 0;
+      }
+      header,
+      footer,
+      nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      h1 {
+        font-size: 16px;
+        font-weight: 500;
+        margin: 0;
+        letter-spacing: -0.03em;
+      }
+      h1 span {
+        color: #aaa99f;
+        font-weight: 400;
+      }
+      button,
+      a {
+        border: 0;
+        color: inherit;
+        background: none;
+        cursor: pointer;
+        letter-spacing: inherit;
+        font: inherit;
+        text-underline-offset: 4px;
+      }
+      button {
+        padding: 9px 13px;
+        border-radius: 6px;
+        transition:
+          background-color 0.18s,
+          color 0.18s,
+          transform 0.15s;
+      }
+      button:hover {
+        background: #30312d;
+      }
+      button:active {
+        transform: scale(0.96);
+      }
+      button[aria-pressed='true'] {
+        background: #e6e4da;
+        color: #161713;
+      }
+      nav {
+        gap: 1px;
+        font:
+          13px ui-monospace,
+          monospace;
+      }
+      figure {
+        position: relative;
+        margin: 16px 0;
+        aspect-ratio: 1.6;
+        overflow: hidden;
+        background: #232423;
+      }
+      img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      :focus-visible {
+        outline: 2px solid #e4c18d;
+        outline-offset: 3px;
+      }
+      footer {
+        font-size: 13px;
+        color: #bfbfb6;
+      }
+      footer strong {
+        font-weight: 500;
+        color: #fff;
+      }
+      footer output {
+        font-size: 12px;
+      }
+      @media (max-width: 820px) {
+        header {
+          flex-wrap: wrap;
+        }
+        nav {
+          width: 100%;
+          order: 3;
+        }
+        nav button {
+          padding: 10px 5px;
+        }
+        footer {
+          flex-wrap: wrap;
+        }
+        footer output {
+          order: 3;
+          width: 100%;
+          text-align: center;
+          margin-top: 8px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        button {
+          transition: none;
+        }
+        button:active {
+          transform: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Xophie <span> / Page study</span></h1>
+        <nav id="times" aria-label="Time of day"></nav>
+        <nav id="views" aria-label="View"></nav>
+      </header>
+      <figure>
+        <img src="1930.jpg" alt="The page at 19:30, arriving" />
+      </figure>
+      <footer>
+        <a href="README.md">07 · Notes and critique</a>
+        <output aria-live="polite">19:30 · Arriving</output>
+        <a id="file" href="1930.jpg">Open full size</a>
+      </footer>
+    </main>
+    <script>
+      const get = (selector) => document.querySelector(selector);
+      const views = { Arriving: '', Booked: 'live-', Phone: 'phone-', 'Phone, booked': 'phone-live-' };
+      let time = '19:30';
+      let view = 'Arriving';
+      async function show() {
+        const wanted = time + view;
+        const file = views[view] + time.replace(':', '') + '.jpg';
+        for (const b of get('#times').children) b.setAttribute('aria-pressed', String(b.textContent === time));
+        for (const b of get('#views').children) b.setAttribute('aria-pressed', String(b.textContent === view));
+        const next = new Image();
+        next.src = file;
+        try {
+          await next.decode();
+        } catch {
+          get('output').value = 'Could not open this frame.';
+          return;
+        }
+        if (wanted !== time + view) return;
+        get('img').src = file;
+        get('img').alt = 'The page at ' + time + ', ' + view.toLowerCase();
+        get('#file').href = file;
+        get('output').value = time + ' · ' + view;
+      }
+      function add(nav, label, choose) {
+        const button = document.createElement('button');
+        button.textContent = label;
+        button.onclick = () => {
+          choose();
+          show();
+        };
+        get(nav).appendChild(button);
+      }
+      for (const label of ['06:30', '09:00', '12:30', '17:30', '19:30', '23:00'])
+        add('#times', label, () => (time = label));
+      for (const label of Object.keys(views)) add('#views', label, () => (view = label));
+      show();
+    </script>
+  </body>
+</html>

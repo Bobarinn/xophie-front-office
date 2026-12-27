@@ -1,0 +1,44 @@
+.study {
+  position: fixed;
+  z-index: 9;
+  inset: auto 12px 12px;
+  padding: 10px;
+  border-radius: 8px;
+  background: #101418df;
+  color: #f3f1ea;
+  font: 13px system-ui;
+}
+.study[hidden] {
+  display: none;
+}
+.study fieldset,
+.study [data-id='times'] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.study [data-id='times'] {
+  gap: 6px;
+}
+.study [type='range'] {
+  flex: 1 1 240px;
+  accent-color: #ffcf95;
+}
+.study button {
+  padding: 7px 11px;
+  border: 1px solid #fff3;
+  border-radius: 4px;
+  background: #ffffff18;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.study button[aria-pressed='true'] {
+  background: #f7ebcf;
+  color: #19191a;
+}

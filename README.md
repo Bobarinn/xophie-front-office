@@ -1,8 +1,8 @@
 # Xophie front office
 
-Step 6 lets a visitor ring the bell. The camera leans down to the counter and the lamp follows Xophie’s voice. There is no recorded voice, caption or appointment card yet, and the site and application remain separate.
+Step 7 puts the words over the room: a headline lettered on the wall, a live clock, one button, captions, an appointment card and a call log. Ringing the bell plays a silent sample call. There is no recorded voice yet, and the site and application remain separate.
 
-[Motion reference for the public site](MOTION.md) · [Room study](renders/step-01/README.md) · [Sunlight study](renders/step-02/README.md) · [Materials](renders/step-03/README.md) · [Phone, plant and chairs](renders/step-04/README.md) · [Light, air and lens](renders/step-05/README.md) · [The bell, the camera and the lamp](renders/step-06/README.md) · [Call review](renders/step-06/compare.html)
+[Motion reference for the public site](MOTION.md) · [Room study](renders/step-01/README.md) · [Sunlight study](renders/step-02/README.md) · [Materials](renders/step-03/README.md) · [Phone, plant and chairs](renders/step-04/README.md) · [Light, air and lens](renders/step-05/README.md) · [The bell, the camera and the lamp](renders/step-06/README.md) · [The words, the card and the log](renders/step-07/README.md) · [Page review](renders/step-07/compare.html)
 
 ## Preview
 
@@ -14,6 +14,42 @@ Press **Shift+T** to reveal the time scrubber, use the arrow keys to step by one
 - [Art-directed golden hour](http://127.0.0.1:5193/?time=17:30&date=2026-03-20&lat=32&lon=-78.5&tz=-5) and [the corresponding geometric direction](http://127.0.0.1:5193/?time=17:30&date=2026-03-20&lat=32&lon=-78.5&tz=-5&solar=exact) share a sky. The hero brings the direct beam toward the south window to keep shadows in the small office. “Exact solar angles” uses the unmodified computed vector. The angle readout always shows the astronomical position.
 - Use `?debug=1` to open the controls on a touch device. Combine URL parameters with `&`. The calendar override is `date=YYYY-MM-DD`. Latitude and longitude are signed degrees north and east. The `tz` parameter is the signed UTC offset in hours.
 - Without overrides the scene uses 32° N, a longitude estimated from the standard time zone and the browser’s local UTC offset. These are approximate lighting coordinates. The site makes no location request.
+
+## Placing it in a page
+
+```ts
+import { mountFrontOffice } from './src/front-office';
+
+const office = mountFrontOffice(document.querySelector('#office')!, {
+  practice: 'Brightside Dental',
+  hours: { mon: ['08:00', '17:00'], fri: ['08:00', '14:00'] },
+  onRing(office, signal) {
+    // Start a call here. `signal` aborts when it ends for any reason.
+    office.setPhase('live');
+    office.pushCaption('Xophie', 'Thanks for calling. How can I help?');
+  },
+});
+```
+
+The element needs a height. All options are optional, and without `onRing` the bell plays `src/sample-call.ts`. The handle has:
+
+- `setPhase('idle' | 'ringing' | 'live' | 'ended')`. A visitor’s press moves to `ringing` and calls `onRing`. Setting the phase from code never does.
+- `setVoiceLevel(0..1)` for the lamp, while Xophie speaks.
+- `pushCaption(who, text)`. Pass the whole turn again as it grows and it is rewritten in place.
+- `pushLogEntry(text)`, stamped with the time shown on the page.
+- `setAppointment({ patient, reason, when, provider, status })`. Only the fields given are changed. An empty string clears one.
+- `destroy()` ends the call and removes everything.
+
+## Words
+
+`src/overlay/` holds the page over the picture. The room itself never contains text.
+
+- `placement.ts` projects points of the room to find the bare wall, and picks one of three layouts: `wide`, `low` for a phone held sideways, and `stacked` with a paper sheet at the bottom.
+- `lettering.ts` chooses dark or pale lettering from the wall behind the smallest words, and how much halo they need.
+- `overlay.ts` builds the page and its screen reader announcements. `words.ts` formats clocks and trims long captions to their last sentences.
+- `src/hours.ts` decides whether the office is open. Hours may run past midnight, and a missing day is closed.
+- `src/front-office.ts` joins the page, the room and one call. If the room cannot be drawn the call still works.
+- The fonts are Schibsted Grotesk, Newsreader italic and IBM Plex Mono, served from this project. [Licences](src/overlay/fonts/LICENSES.txt).
 
 ## Lighting model
 
@@ -29,11 +65,11 @@ Reflected light is solved on the CPU in `src/bounce.ts`. The room is cut into ab
 
 ## Interaction
 
-`src/visit.ts` holds everything a visitor can do. It draws nothing and reports what changed, so `src/main.ts` redraws only when needed. The brass bell, the button and the keyboard all run the same action.
+`src/visit.ts` holds everything a visitor can do. It draws nothing and reports what changed, so `src/room.ts` redraws only when needed. The brass bell, the button and the keyboard all run the same action.
 
-- `src/call.ts` moves one call through `idle`, `ringing`, `live` and `ended`. Its timed cues are dropped when the call ends.
+- `src/call.ts` moves one call through `idle`, `ringing`, `live` and `ended`. Anything timed is dropped when the call ends.
 - `src/motion.ts` has the followers for the camera, plunger and lamp. They give the same path at any frame rate and can change direction from their current position and speed.
-- `setVoiceLevel(0..1)` drives the lamp. The globe rises in 60 ms and falls in 220 ms. The room light is slower. `src/rehearsal.ts` stands in for real speech with a silent sample until voices are added.
+- `setVoiceLevel(0..1)` drives the lamp. The globe rises in 60 ms and falls in 220 ms. The room light is slower. `src/murmur.ts` stands in for real speech until voices are added.
 - `src/chime.ts` synthesizes the bell and its room echo. Sound is prepared on the first pointer movement or keyboard focus.
 - `src/camera.ts` holds the standing and counter positions. `src/pace.ts` lowers the drawing resolution if a machine cannot keep up while the room is moving.
 
@@ -51,13 +87,15 @@ A half-float cube camera captures the room from inside the globe as the sun move
 
 After each numbered step, render and inspect **all six** local times in order. Keep the same camera, aspect ratio, date and latitude across the set. Record the date and latitude once solar positioning is in use. Identify what still looks computer-generated, fix the most distracting issues within that step, then capture and check the revised set. Show all six frames with the remaining critique and stop until the next step is requested.
 
-The motion reference covers the captions, card and controls still to come. The step comparisons use March 20, 2026 at 32° N, 78.5° W and UTC−5. The live view uses the current day.
+The step comparisons use March 20, 2026 at 32° N, 78.5° W and UTC−5. The live view uses the current day.
 
-Start the development server with `XOPHIE_REVIEW=1 npm run dev` and open [the frame controls](http://127.0.0.1:5193/?review=1). “Render review frames” replaces the twelve 1920 × 1200 JPEGs in `renders/step-06/`, six standing and six at the counter, with frames downsampled from 3840 × 2400. [Switch between them](http://127.0.0.1:5193/renders/step-06/compare.html) or watch the clip on the review page. The export route is local to the development server and disabled by default.
+With the development server running, `node scripts/frames.mjs renders/step-07` photographs the page at all six hours, before a call and at the booking. Add `390x844` for a phone. It needs Chrome and macOS. [Switch between the frames](http://127.0.0.1:5193/renders/step-07/compare.html).
+
+To see the bare room, start the server with `XOPHIE_REVIEW=1 npm run dev` and open [the frame controls](http://127.0.0.1:5193/?review=1). “Render review frames” saves twelve 1920 × 1200 frames without words to `renders/room/`, downsampled from 3840 × 2400. The export route is local to the development server and disabled by default.
 
 To time a frame, run `measure('17:30', 2560, 1440)` in the browser console on the frame controls page. It returns milliseconds for a full redraw. Add `60, 'all', speaking` for the counter view.
 
-Run `npm test` for solar, clock, bounced light, procedural texture and interaction checks and `npm run build` to type-check and build.
+Run `npm test` for solar, clock, opening hours, lettering, bounced light, procedural texture and interaction checks and `npm run build` to type-check and build.
 
 ## Layout
 
