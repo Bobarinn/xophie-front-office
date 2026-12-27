@@ -9,6 +9,7 @@ const live = !params.has('sample');
 mountFrontOffice(document.querySelector<HTMLElement>('#office')!, {
   params,
   review,
+  practice: 'Brightside Dental, Dallas',
   ...(live && { onRing: liveCall(), invitation: 'Ring the bell and talk to it.' }),
   credit: {
     text: 'A portfolio project by Kolade Abobarin.',
